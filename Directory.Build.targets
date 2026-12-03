@@ -1,0 +1,8 @@
+<Project>
+
+  <Target Name="ValidateEdition" BeforeTargets="Restore;_CheckForInvalidConfigurationAndPlatform;CoreCompile">
+    <Error Condition="'$(Edition)'!='Personal' and '$(Edition)'!='Basic'"
+           Text="Edition must be Personal or Basic (got '$(Edition)')." />
+  </Target>
+
+</Project>

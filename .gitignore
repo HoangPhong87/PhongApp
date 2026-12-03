@@ -1,0 +1,26 @@
+# Build output
+bin/
+obj/
+publish/
+Releases/
+TestResults/
+
+# IDE
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Secrets & local runtime data (never commit)
+client_secret*.json
+settings.json
+!.claude/settings.json
+state.json
+*.dat
+
+# Real timesheet files (only anonymized test fixtures are allowed)
+*.xlsx
+!tests/**/TestData/*.xlsx
+
+# Claude Code local settings
+.claude/settings.local.json

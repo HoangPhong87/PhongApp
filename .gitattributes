@@ -1,0 +1,7 @@
+# Normalize line endings to LF (matches .editorconfig end_of_line = lf, so `dotnet format --verify-no-changes` passes locally and in CI).
+* text=auto eol=lf
+
+# Binary files
+*.xlsx binary
+*.png binary
+*.ico binary

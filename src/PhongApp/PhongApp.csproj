@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>PhongApp</RootNamespace>
+    <AssemblyName>PhongApp</AssemblyName>
+    <!-- Main tự viết (Velopack, single-instance, Generic Host — hoàn thiện ở task 007). -->
+    <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>
+    <StartupObject>PhongApp.Program</StartupObject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PhongApp.Core\PhongApp.Core.csproj" />
+    <ProjectReference Include="..\PhongApp.Modules.DailyReport\PhongApp.Modules.DailyReport.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PhongApp/PhongApp.csproj" />
+    <Project Path="src/PhongApp.Core/PhongApp.Core.csproj" />
+    <Project Path="src/PhongApp.Modules.DailyReport/PhongApp.Modules.DailyReport.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PhongApp.Core.Tests/PhongApp.Core.Tests.csproj" />
+    <Project Path="tests/PhongApp.Modules.DailyReport.Tests/PhongApp.Modules.DailyReport.Tests.csproj" />
+  </Folder>
+</Solution>

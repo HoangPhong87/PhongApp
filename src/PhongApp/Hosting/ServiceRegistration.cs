@@ -25,6 +25,8 @@ public static class ServiceRegistration
             _ => new RegistryAutoStartService(AutoStartValueName, Environment.ProcessPath ?? string.Empty));
         services.AddSingleton<IPowerEvents, SystemPowerEvents>();
         services.AddSingleton<IUserNotifier, WpfUserNotifier>();
+        services.AddSingleton<IClipboard, WpfClipboard>();
+        services.AddSingleton<IFileDialogService, WpfFileDialogService>();
         services.AddTransient<GeneralSettingsViewModel>();
         return services;
     }

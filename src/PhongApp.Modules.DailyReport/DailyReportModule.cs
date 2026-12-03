@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using PhongApp.Core.Modules;
+using PhongApp.Core.Settings;
+using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport;
 
@@ -14,9 +16,9 @@ public sealed class DailyReportModule : IAppModule
 
     public int Order => 10;
 
-    public void ConfigureServices(IServiceCollection services)
-    {
-    }
+    // 🟡 Intent: Interim IReportTimeSetting so the host's "Cài đặt" tab resolves (task 008); replaced in task 009.
+    public void ConfigureServices(IServiceCollection services) =>
+        services.AddSingleton<IReportTimeSetting, InterimReportTimeSetting>();
 
     public FrameworkElement CreateView(IServiceProvider services) =>
         new TextBlock { Text = "Báo cáo hàng ngày (đang phát triển)", Margin = new Thickness(16) };

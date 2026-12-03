@@ -64,6 +64,8 @@ public static class Program
             Args = args,
             ContentRootPath = AppContext.BaseDirectory,
         });
+        builder.ConfigureContainer(new DefaultServiceProviderFactory(
+            new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true }));
         builder.Logging.ClearProviders();
         builder.Services.AddSerilog();
         builder.Services.AddPhongAppCore(paths);

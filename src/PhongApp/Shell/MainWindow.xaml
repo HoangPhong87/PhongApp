@@ -1,0 +1,10 @@
+<Window x:Class="PhongApp.Shell.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding WindowTitle}"
+        Icon="/Assets/phongapp.ico"
+        Language="vi-VN"
+        Width="760" Height="560" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterScreen">
+    <TabControl ItemsSource="{Binding Tabs}" SelectedIndex="0" Margin="8" />
+</Window>

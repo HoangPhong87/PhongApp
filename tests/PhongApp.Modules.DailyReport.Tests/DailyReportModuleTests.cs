@@ -1,5 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using PhongApp.Core.Modules;
+using PhongApp.Core.Settings;
+using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport.Tests;
 
@@ -13,6 +16,19 @@ public sealed class DailyReportModuleTests
         Assert.Equal("daily-report", module.Id);
         Assert.Equal("Báo cáo hàng ngày", module.Title);
         Assert.Equal(10, module.Order);
+    }
+
+    [Fact]
+    public void ConfigureServices_RegistersSettingsAccessorAndReportTime()
+    {
+        var services = new ServiceCollection();
+        services.AddSingleton(Substitute.For<ISettingsStore>());
+
+        new DailyReportModule().ConfigureServices(services);
+
+        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
+        Assert.IsType<DailyReportSettingsAccessor>(provider.GetRequiredService<IDailyReportSettingsAccessor>());
+        Assert.IsType<ReportTimeSetting>(provider.GetRequiredService<IReportTimeSetting>());
     }
 
     [Fact]

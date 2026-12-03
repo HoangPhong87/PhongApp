@@ -7,7 +7,7 @@ using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport;
 
-// 🔵 Intent: Stub so the host (task 007) can be wired; the real services, view and tray command come in task 013.
+// 🔵 Intent: Daily report module. Still a stub view/tray (task 013); services are added task by task.
 public sealed class DailyReportModule : IAppModule
 {
     public string Id => "daily-report";
@@ -16,9 +16,12 @@ public sealed class DailyReportModule : IAppModule
 
     public int Order => 10;
 
-    // 🟡 Intent: Interim IReportTimeSetting so the host's "Cài đặt" tab resolves (task 008); replaced in task 009.
-    public void ConfigureServices(IServiceCollection services) =>
-        services.AddSingleton<IReportTimeSetting, InterimReportTimeSetting>();
+    // 🔵 Intent: Typed settings accessor and the reminder-time bridge for the general tab (decision Q5).
+    public void ConfigureServices(IServiceCollection services)
+    {
+        services.AddSingleton<IDailyReportSettingsAccessor, DailyReportSettingsAccessor>();
+        services.AddSingleton<IReportTimeSetting, ReportTimeSetting>();
+    }
 
     public FrameworkElement CreateView(IServiceProvider services) =>
         new TextBlock { Text = "Báo cáo hàng ngày (đang phát triển)", Margin = new Thickness(16) };

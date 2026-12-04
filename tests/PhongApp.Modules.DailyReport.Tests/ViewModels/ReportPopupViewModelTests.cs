@@ -160,6 +160,20 @@ public sealed class ReportPopupViewModelTests
     }
 
     [Fact]
+    public void SaveDraft_KeepsRowsWithoutClosing()
+    {
+        _vm.Initialize(_dec03);
+        SetRow(0, "#282511", "4");
+        var closed = 0;
+        _vm.CloseRequested += (_, _) => closed++;
+
+        _vm.SaveDraft();
+
+        Assert.Equal(0, closed);
+        Assert.Equal([new EntryInput("#282511", "4")], _drafts.Find(_dec03)!.Rows);
+    }
+
+    [Fact]
     public void Initialize_SameDateAfterCancel_RestoresRows()
     {
         _vm.Initialize(_dec03);

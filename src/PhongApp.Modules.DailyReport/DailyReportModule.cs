@@ -2,12 +2,12 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using PhongApp.Core.Modules;
-using PhongApp.Core.Settings;
-using PhongApp.Modules.DailyReport.Settings;
+using PhongApp.Modules.DailyReport.Scheduling;
+using PhongApp.Modules.DailyReport.Views;
 
 namespace PhongApp.Modules.DailyReport;
 
-// 🔵 Intent: Daily report module. Still a stub view/tray (task 013); services are added task by task.
+// 🔵 Intent: Daily report module: popup from the scheduler and the tray (task 013). The tab view is task 014.
 public sealed class DailyReportModule : IAppModule
 {
     public string Id => "daily-report";
@@ -16,17 +16,34 @@ public sealed class DailyReportModule : IAppModule
 
     public int Order => 10;
 
-    // 🔵 Intent: Typed settings accessor and the reminder-time bridge for the general tab (decision Q5).
-    public void ConfigureServices(IServiceCollection services)
-    {
-        services.AddSingleton<IDailyReportSettingsAccessor, DailyReportSettingsAccessor>();
-        services.AddSingleton<IReportTimeSetting, ReportTimeSetting>();
-    }
+    public void ConfigureServices(IServiceCollection services) => services.AddDailyReport();
 
     public FrameworkElement CreateView(IServiceProvider services) =>
         new TextBlock { Text = "Báo cáo hàng ngày (đang phát triển)", Margin = new Thickness(16) };
 
-    public Task OnStartedAsync(IServiceProvider services, CancellationToken ct) => Task.CompletedTask;
+    // 🔵 Intent: Reminder → popup, then start the scheduler. 🟡 On host stop (ct) the handler is removed and the
+    //    scheduler shut down so no popup appears while the app exits.
+    public Task OnStartedAsync(IServiceProvider services, CancellationToken ct)
+    {
+        var scheduler = services.GetRequiredService<IReportScheduler>();
+        var launcher = services.GetRequiredService<IReportPopupLauncher>();
 
-    public IReadOnlyList<ModuleCommand> GetTrayCommands(IServiceProvider services) => [];
+        void OnReminderDue(object? sender, DateOnly day) => launcher.ShowForToday();
+
+        scheduler.ReminderDue += OnReminderDue;
+        ct.Register(() =>
+        {
+            scheduler.ReminderDue -= OnReminderDue;
+            scheduler.Shutdown();
+        });
+        scheduler.Start();
+        return Task.CompletedTask;
+    }
+
+    // 🔵 Intent: One tray entry to open the popup on demand.
+    public IReadOnlyList<ModuleCommand> GetTrayCommands(IServiceProvider services)
+    {
+        var launcher = services.GetRequiredService<IReportPopupLauncher>();
+        return [new ModuleCommand("Nhập báo cáo ngay", launcher.ShowForToday)];
+    }
 }

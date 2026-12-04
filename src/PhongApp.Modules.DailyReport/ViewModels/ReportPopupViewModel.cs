@@ -136,11 +136,14 @@ public sealed partial class ReportPopupViewModel : ObservableObject
         }
     }
 
+    // 🟡 Intent: Keeps what was typed for the same day; also called by the window when it is closed with X.
+    public void SaveDraft() => _drafts.Save(new ReportDraft(ReportDate, CurrentInputs()));
+
     // 🔵 Intent: Closing without submitting keeps what was typed (draft) for the same day.
     [RelayCommand]
     private void Cancel()
     {
-        _drafts.Save(new ReportDraft(ReportDate, CurrentInputs()));
+        SaveDraft();
         CloseRequested?.Invoke(this, EventArgs.Empty);
     }
 

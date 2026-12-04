@@ -3,6 +3,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.Submit;
@@ -25,7 +26,24 @@ public sealed class ReportPopupSubmitTests
     {
         _settings.Load().Returns(new DailyReportSettings());
         _vm = new ReportPopupViewModel(
-            new ReportFormatter(), _settings, _submitter, _drafts, _clipboard, _notifier, NullLogger<ReportPopupViewModel>.Instance);
+            new ReportFormatter(),
+            _settings,
+            _submitter,
+            _drafts,
+            _clipboard,
+            _notifier,
+            Substitute.For<IGoogleAuthService>(),
+            Substitute.For<IFileDialogService>(),
+            NullLogger<ReportPopupViewModel>.Instance);
+
+        // Sign-in prompts are covered by ReportPopupSignInTests; here they are declined at once.
+        _vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ReportPopupViewModel.SignIn))
+            {
+                _vm.SignIn?.LaterCommand.Execute(null);
+            }
+        };
         _vm.Initialize(_dec03);
         _vm.Rows[0].Ticket = "#282511";
         _vm.Rows[0].HoursText = "4";

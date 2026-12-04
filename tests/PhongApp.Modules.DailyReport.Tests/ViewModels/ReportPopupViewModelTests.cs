@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.Submit;
@@ -23,6 +24,7 @@ public sealed class ReportPopupViewModelTests
         _settings.Load().Returns(new DailyReportSettings());
         _vm = new ReportPopupViewModel(
             new ReportFormatter(), _settings, _submitter, _drafts, Substitute.For<IClipboard>(), Substitute.For<IUserNotifier>(),
+            Substitute.For<IGoogleAuthService>(), Substitute.For<IFileDialogService>(),
             NullLogger<ReportPopupViewModel>.Instance);
     }
 

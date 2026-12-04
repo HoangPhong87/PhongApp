@@ -7,14 +7,19 @@ namespace PhongApp.Modules.DailyReport.Views;
 public partial class ReportPopupWindow : Window
 {
     private readonly ReportPopupViewModel _viewModel;
+    private readonly OwnedDialogPresenter _resultDialog;
+    private readonly OwnedDialogPresenter _signInDialog;
     private bool _closeRequestedByViewModel;
-    private SubmitResultDialog? _resultDialog;
 
     public ReportPopupWindow(ReportPopupViewModel viewModel)
     {
         _viewModel = viewModel;
         InitializeComponent();
         DataContext = viewModel;
+        _resultDialog = new OwnedDialogPresenter(
+            this, () => new SubmitResultDialog(), () => _viewModel.Result?.CloseCommand.Execute(null));
+        _signInDialog = new OwnedDialogPresenter(
+            this, () => new GoogleSignInDialog(), () => _viewModel.SignIn?.LaterCommand.Execute(null));
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -43,60 +48,17 @@ public partial class ReportPopupWindow : Window
         Close();
     }
 
-    // 🟡 Intent: View-only mirror of ReportPopupViewModel.Result: non-null shows the modal result dialog (a new
-    //    result just swaps its DataContext), null closes it. ShowDialog is posted so the submit command can finish.
+    // 🟡 Intent: View-only mirror of the ViewModel's dialog properties (result dialog, Google sign-in prompt).
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName != nameof(ReportPopupViewModel.Result))
+        switch (e.PropertyName)
         {
-            return;
+            case nameof(ReportPopupViewModel.Result):
+                _resultDialog.Present(_viewModel.Result);
+                break;
+            case nameof(ReportPopupViewModel.SignIn):
+                _signInDialog.Present(_viewModel.SignIn);
+                break;
         }
-
-        var result = _viewModel.Result;
-        if (result is null)
-        {
-            CloseResultDialog();
-            return;
-        }
-
-        if (_resultDialog is not null)
-        {
-            _resultDialog.DataContext = result;
-            return;
-        }
-
-        var dialog = new SubmitResultDialog { Owner = this, DataContext = result };
-        dialog.Closed += OnResultDialogClosed;
-        _resultDialog = dialog;
-        Dispatcher.BeginInvoke(() =>
-        {
-            if (ReferenceEquals(_resultDialog, dialog))
-            {
-                dialog.ShowDialog();
-            }
-        });
-    }
-
-    private void CloseResultDialog()
-    {
-        var dialog = _resultDialog;
-        _resultDialog = null;
-        if (dialog is null)
-        {
-            return;
-        }
-
-        dialog.Closed -= OnResultDialogClosed;
-        if (dialog.IsVisible)
-        {
-            dialog.Close();
-        }
-    }
-
-    // 🟡 Intent: The dialog closed by its title-bar X counts as "Đóng", so the ViewModel drops the result too.
-    private void OnResultDialogClosed(object? sender, EventArgs e)
-    {
-        _resultDialog = null;
-        _viewModel.Result?.CloseCommand.Execute(null);
     }
 }

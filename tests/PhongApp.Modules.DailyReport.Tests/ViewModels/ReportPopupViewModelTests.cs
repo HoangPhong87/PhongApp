@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
@@ -21,7 +22,8 @@ public sealed class ReportPopupViewModelTests
     {
         _settings.Load().Returns(new DailyReportSettings());
         _vm = new ReportPopupViewModel(
-            new ReportFormatter(), _settings, _submitter, _drafts, Substitute.For<IClipboard>(), Substitute.For<IUserNotifier>());
+            new ReportFormatter(), _settings, _submitter, _drafts, Substitute.For<IClipboard>(), Substitute.For<IUserNotifier>(),
+            NullLogger<ReportPopupViewModel>.Instance);
     }
 
     [Fact]

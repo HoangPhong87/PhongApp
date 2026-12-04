@@ -8,7 +8,6 @@ public partial class ReportPopupWindow : Window
 {
     private readonly ReportPopupViewModel _viewModel;
     private readonly OwnedDialogPresenter _resultDialog;
-    private readonly OwnedDialogPresenter _signInDialog;
     private bool _closeRequestedByViewModel;
 
     public ReportPopupWindow(ReportPopupViewModel viewModel)
@@ -18,8 +17,6 @@ public partial class ReportPopupWindow : Window
         DataContext = viewModel;
         _resultDialog = new OwnedDialogPresenter(
             this, () => new SubmitResultDialog(), () => _viewModel.Result?.CloseCommand.Execute(null));
-        _signInDialog = new OwnedDialogPresenter(
-            this, () => new GoogleSignInDialog(), () => _viewModel.SignIn?.LaterCommand.Execute(null));
         viewModel.CloseRequested += OnCloseRequested;
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
     }
@@ -48,16 +45,13 @@ public partial class ReportPopupWindow : Window
         Close();
     }
 
-    // 🟡 Intent: View-only mirror of the ViewModel's dialog properties (result dialog, Google sign-in prompt).
+    // 🟡 Intent: View-only mirror of the ViewModel's dialog property (result dialog).
     private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         switch (e.PropertyName)
         {
             case nameof(ReportPopupViewModel.Result):
                 _resultDialog.Present(_viewModel.Result);
-                break;
-            case nameof(ReportPopupViewModel.SignIn):
-                _signInDialog.Present(_viewModel.SignIn);
                 break;
         }
     }

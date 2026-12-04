@@ -35,7 +35,7 @@ public sealed class DailyReportSettingsViewModelTests
     public DailyReportSettingsViewModelTests()
     {
         _settings.Load().Returns(_stored);
-        _vm = new DailyReportSettingsViewModel(_settings, new ReportFormatter(), _dialogs, _launcher, Substitute.For<IGoogleAuthService>(), _notifier);
+        _vm = new DailyReportSettingsViewModel(_settings, new ReportFormatter(), _dialogs, _launcher, _notifier);
     }
 
     [Fact]

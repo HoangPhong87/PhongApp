@@ -6,9 +6,8 @@ public enum PrecheckIssueCode
     // Google Sheet
     SheetNotConfigured,
     InvalidSpreadsheetUrl,
-    GoogleNotSignedIn,
-    GoogleAuthExpired,
     GoogleForbidden,
+    BrowserUnavailable,
     SpreadsheetNotFound,
     GoogleNetworkError,
     TabNotFound,

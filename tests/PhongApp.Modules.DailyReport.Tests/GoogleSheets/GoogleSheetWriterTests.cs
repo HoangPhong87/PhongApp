@@ -179,9 +179,11 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Theory]
-    [InlineData(SheetsApiErrorKind.Forbidden, PrecheckIssueCode.GoogleForbidden, "Tài khoản không có quyền ghi vào Sheet này (hoặc công ty chặn app).")]
-    [InlineData(SheetsApiErrorKind.AuthExpired, PrecheckIssueCode.GoogleAuthExpired, "Phiên đăng nhập Google đã hết hạn. Hãy đăng nhập lại.")]
-    [InlineData(SheetsApiErrorKind.NotSignedIn, PrecheckIssueCode.GoogleNotSignedIn, null)]
+    [InlineData(
+        SheetsApiErrorKind.Forbidden,
+        PrecheckIssueCode.GoogleForbidden,
+        "Sheet chưa cho phép chỉnh sửa công khai. Chủ Sheet cần đặt chia sẻ \"Bất kỳ ai có đường liên kết\" với quyền Người chỉnh sửa.")]
+    [InlineData(SheetsApiErrorKind.BrowserUnavailable, PrecheckIssueCode.BrowserUnavailable, null)]
     [InlineData(SheetsApiErrorKind.Network, PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại.")]
     [InlineData(SheetsApiErrorKind.NotFound, PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link.")]
     [InlineData(SheetsApiErrorKind.Unknown, PrecheckIssueCode.SheetUnexpectedError, null)]
@@ -279,7 +281,7 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Theory]
-    [InlineData(SheetsApiErrorKind.AuthExpired, PrecheckIssueCode.GoogleAuthExpired)]
+    [InlineData(SheetsApiErrorKind.Forbidden, PrecheckIssueCode.GoogleForbidden)]
     [InlineData(SheetsApiErrorKind.Network, PrecheckIssueCode.GoogleNetworkError)]
     public async Task WriteAsync_ApiErrorOnUpdate_Mapped(SheetsApiErrorKind kind, PrecheckIssueCode code)
     {

@@ -5,13 +5,16 @@ namespace PhongApp.Modules.DailyReport.GoogleSheets;
 /// <summary>Vietnamese Google Sheet issues (PRD §5.3 error table).</summary>
 internal static class SheetIssueMessages
 {
-    // 🔵 Intent: §5.3 — the four "Google unavailable" codes drive the "Chỉ ghi Excel" button, so each API error
-    //    kind maps to exactly one code. 🟡 NotSignedIn and Unknown texts are not in the table.
+    // 🔵 Intent: §5.3 — the "Google unavailable" codes drive the "Chỉ ghi Excel" button, so each error kind maps to
+    //    exactly one code. 🟡 The Sheet is used without sign-in, so "no access" means its link sharing is wrong.
     public static PrecheckIssue FromApiError(SheetsApiErrorKind kind) => kind switch
     {
-        SheetsApiErrorKind.NotSignedIn => Issue(PrecheckIssueCode.GoogleNotSignedIn, "Chưa đăng nhập Google. Hãy đăng nhập trong Cài đặt."),
-        SheetsApiErrorKind.AuthExpired => Issue(PrecheckIssueCode.GoogleAuthExpired, "Phiên đăng nhập Google đã hết hạn. Hãy đăng nhập lại."),
-        SheetsApiErrorKind.Forbidden => Issue(PrecheckIssueCode.GoogleForbidden, "Tài khoản không có quyền ghi vào Sheet này (hoặc công ty chặn app)."),
+        SheetsApiErrorKind.Forbidden => Issue(
+            PrecheckIssueCode.GoogleForbidden,
+            "Sheet chưa cho phép chỉnh sửa công khai. Chủ Sheet cần đặt chia sẻ \"Bất kỳ ai có đường liên kết\" với quyền Người chỉnh sửa."),
+        SheetsApiErrorKind.BrowserUnavailable => Issue(
+            PrecheckIssueCode.BrowserUnavailable,
+            "Không mở được Google Chrome hoặc Microsoft Edge để ghi vào Google Sheet. Hãy cài Chrome hoặc Edge rồi Thử lại."),
         SheetsApiErrorKind.NotFound => Issue(PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link."),
         SheetsApiErrorKind.Network => Issue(PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại."),
         _ => Issue(PrecheckIssueCode.SheetUnexpectedError, "Lỗi không mong đợi khi làm việc với Google Sheet. Xem log để biết chi tiết."),

@@ -49,13 +49,12 @@ public sealed class DailyReportModuleTests
         Assert.Same(provider.GetRequiredService<IReportDraftStore>(), provider.GetRequiredService<IReportDraftStore>());
         Assert.NotSame(provider.GetRequiredService<ReportPopupViewModel>(), provider.GetRequiredService<ReportPopupViewModel>());
         Assert.Same(provider.GetRequiredService<DailyReportSettingsViewModel>(), provider.GetRequiredService<DailyReportSettingsViewModel>());
-        Assert.IsType<GoogleAuthService>(provider.GetRequiredService<IGoogleAuthService>());
-        Assert.IsType<GoogleAuthorizationBroker>(provider.GetRequiredService<IGoogleAuthorizationBroker>());
-        Assert.Same(provider.GetRequiredService<IGoogleAuthService>(), provider.GetRequiredService<IGoogleAuthService>());
+        Assert.IsType<PublicSheetReader>(provider.GetRequiredService<IPublicSheetReader>());
+        Assert.IsType<PlaywrightSheetCellTyper>(provider.GetRequiredService<ISheetCellTyper>());
         Assert.IsType<ExcelFileLocator>(provider.GetRequiredService<IExcelFileLocator>());
         Assert.IsType<ExcelBackupService>(provider.GetRequiredService<IExcelBackupService>());
         Assert.IsType<ExcelTimesheetWriter>(provider.GetRequiredService<IExcelTimesheetWriter>());
-        Assert.IsType<SheetsApiClient>(provider.GetRequiredService<ISheetsApiClient>());
+        Assert.IsType<PublicSheetClient>(provider.GetRequiredService<ISheetsApiClient>());
         Assert.IsType<GoogleSheetWriter>(provider.GetRequiredService<IGoogleSheetWriter>());
         Assert.IsType<DailyReportSubmitter>(provider.GetRequiredService<IDailyReportSubmitter>());
         Assert.NotNull(provider.GetRequiredService<ReportPopupViewModel>());

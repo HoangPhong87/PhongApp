@@ -6,10 +6,10 @@ namespace PhongApp.Modules.DailyReport.Tests.Submit;
 public sealed class ExcelOnlyPolicyTests
 {
     [Theory]
-    [InlineData(new[] { PrecheckIssueCode.GoogleNotSignedIn }, true)]
+    [InlineData(new[] { PrecheckIssueCode.GoogleForbidden }, true)]
     [InlineData(new[] { PrecheckIssueCode.GoogleNetworkError, PrecheckIssueCode.GoogleForbidden }, true)]
-    [InlineData(new[] { PrecheckIssueCode.GoogleAuthExpired }, true)]
-    [InlineData(new[] { PrecheckIssueCode.GoogleAuthExpired, PrecheckIssueCode.TabNotFound }, false)]
+    [InlineData(new[] { PrecheckIssueCode.BrowserUnavailable }, true)]
+    [InlineData(new[] { PrecheckIssueCode.BrowserUnavailable, PrecheckIssueCode.TabNotFound }, false)]
     [InlineData(new[] { PrecheckIssueCode.SpreadsheetNotFound }, false)]
     [InlineData(new PrecheckIssueCode[0], false)]
     public void IsEligible_SheetIssues(PrecheckIssueCode[] codes, bool expected) =>
@@ -19,11 +19,11 @@ public sealed class ExcelOnlyPolicyTests
     public void IsEligible_ExcelIssueToo_False() =>
         Assert.False(ExcelOnlyPolicy.IsEligible(Result(
             SubmitOutcome.PrecheckFailed,
-            [Issue(IssueTarget.Sheet, PrecheckIssueCode.GoogleNotSignedIn), Issue(IssueTarget.Excel, PrecheckIssueCode.ExcelCellNotEmpty)])));
+            [Issue(IssueTarget.Sheet, PrecheckIssueCode.GoogleForbidden), Issue(IssueTarget.Excel, PrecheckIssueCode.ExcelCellNotEmpty)])));
 
     [Fact]
     public void IsEligible_GoogleCodeMarkedExcel_False() =>
-        Assert.False(ExcelOnlyPolicy.IsEligible(Result(SubmitOutcome.PrecheckFailed, [Issue(IssueTarget.Excel, PrecheckIssueCode.GoogleNotSignedIn)])));
+        Assert.False(ExcelOnlyPolicy.IsEligible(Result(SubmitOutcome.PrecheckFailed, [Issue(IssueTarget.Excel, PrecheckIssueCode.GoogleForbidden)])));
 
     [Theory]
     [InlineData(SubmitOutcome.Success)]

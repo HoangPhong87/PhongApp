@@ -7,7 +7,6 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
-using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.Submit;
@@ -25,8 +24,6 @@ public sealed partial class ReportPopupViewModel : ObservableObject
     private readonly IReportDraftStore _drafts;
     private readonly IClipboard _clipboard;
     private readonly IUserNotifier _notifier;
-    private readonly IGoogleAuthService _auth;
-    private readonly IFileDialogService _dialogs;
     private readonly ILogger<ReportPopupViewModel> _logger;
     private readonly HashSet<ReportEntryRowViewModel> _subscribed = [];
     private DailyReportSettings _settingsSnapshot;
@@ -42,19 +39,13 @@ public sealed partial class ReportPopupViewModel : ObservableObject
         IReportDraftStore drafts,
         IClipboard clipboard,
         IUserNotifier notifier,
-        IGoogleAuthService auth,
-        IFileDialogService dialogs,
         ILogger<ReportPopupViewModel> logger)
     {
         ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(notifier);
-        ArgumentNullException.ThrowIfNull(auth);
-        ArgumentNullException.ThrowIfNull(dialogs);
         ArgumentNullException.ThrowIfNull(logger);
         _clipboard = clipboard;
         _notifier = notifier;
-        _auth = auth;
-        _dialogs = dialogs;
         _logger = logger;
         _formatter = formatter;
         _settings = settings;
@@ -103,10 +94,6 @@ public sealed partial class ReportPopupViewModel : ObservableObject
     /// <summary>Non-null while the result dialog is shown (submit not fully successful).</summary>
     [ObservableProperty]
     public partial SubmitResultViewModel? Result { get; private set; }
-
-    /// <summary>Non-null while the Google sign-in prompt is shown (a submit found Google not signed in or expired).</summary>
-    [ObservableProperty]
-    public partial GoogleSignInViewModel? SignIn { get; private set; }
 
     // 🔵 Intent: Restore the draft of the same day, otherwise start with one empty row; settings are snapshotted
     //    here so the preview matches what will be submitted.
@@ -157,8 +144,6 @@ public sealed partial class ReportPopupViewModel : ObservableObject
 
     // 🔵 Intent: Success → notify, clear the draft, close; otherwise show the result dialog. Unexpected errors are
     //    logged and shown, and the popup (and any result dialog) stays as it was.
-    //    🔵 (user-confirmed) Google not signed in / expired → the sign-in prompt first; after a successful sign-in
-    //    the same action runs once more, so the user does not have to press Gửi again.
     [System.Diagnostics.CodeAnalysis.SuppressMessage(
         "Design", "CA1031:Do not catch general exception types", Justification = "Any submit failure must keep the popup open.")]
     private async Task RunAsync(DailyReportData report, Func<CancellationToken, Task<SubmitResult>> action, CancellationToken ct)
@@ -172,11 +157,6 @@ public sealed partial class ReportPopupViewModel : ObservableObject
         try
         {
             var result = await action(ct).ConfigureAwait(true);
-            if (NeedsGoogleSignIn(result) && await PromptSignInAsync().ConfigureAwait(true))
-            {
-                result = await action(ct).ConfigureAwait(true);
-            }
-
             ShowOutcome(report, result);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -191,24 +171,6 @@ public sealed partial class ReportPopupViewModel : ObservableObject
         finally
         {
             IsSubmitting = false;
-        }
-    }
-
-    private static bool NeedsGoogleSignIn(SubmitResult result) =>
-        result.Issues.Any(i => i.Target == IssueTarget.Sheet
-            && i.Code is PrecheckIssueCode.GoogleNotSignedIn or PrecheckIssueCode.GoogleAuthExpired);
-
-    private async Task<bool> PromptSignInAsync()
-    {
-        var prompt = new GoogleSignInViewModel(_auth, _dialogs);
-        SignIn = prompt;
-        try
-        {
-            return await prompt.Completion.ConfigureAwait(true);
-        }
-        finally
-        {
-            SignIn = null;
         }
     }
 

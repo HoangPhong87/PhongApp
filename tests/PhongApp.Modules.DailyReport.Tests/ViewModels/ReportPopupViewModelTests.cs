@@ -24,7 +24,6 @@ public sealed class ReportPopupViewModelTests
         _settings.Load().Returns(new DailyReportSettings());
         _vm = new ReportPopupViewModel(
             new ReportFormatter(), _settings, _submitter, _drafts, Substitute.For<IClipboard>(), Substitute.For<IUserNotifier>(),
-            Substitute.For<IGoogleAuthService>(), Substitute.For<IFileDialogService>(),
             NullLogger<ReportPopupViewModel>.Instance);
     }
 

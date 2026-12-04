@@ -8,9 +8,8 @@ public static class ExcelOnlyPolicy
     /// <summary>Sheet issues meaning "Google cannot be reached or used right now", as opposed to a wrong Sheet layout.</summary>
     public static IReadOnlySet<PrecheckIssueCode> GoogleUnavailableCodes { get; } = new HashSet<PrecheckIssueCode>
     {
-        PrecheckIssueCode.GoogleNotSignedIn,
-        PrecheckIssueCode.GoogleAuthExpired,
         PrecheckIssueCode.GoogleForbidden,
+        PrecheckIssueCode.BrowserUnavailable,
         PrecheckIssueCode.GoogleNetworkError,
     };
 

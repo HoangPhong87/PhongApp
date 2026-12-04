@@ -38,7 +38,7 @@ public sealed class SubmitResultViewModelTests
     [Fact]
     public void OnlySheetIssues_OneGroup()
     {
-        var vm = Create(PrecheckFailed(PrecheckIssueCode.GoogleNotSignedIn));
+        var vm = Create(PrecheckFailed(PrecheckIssueCode.GoogleForbidden));
 
         Assert.Equal("Google Sheet", Assert.Single(vm.Groups).Header);
     }
@@ -107,8 +107,8 @@ public sealed class SubmitResultViewModelTests
     }
 
     [Theory]
-    [InlineData(new[] { PrecheckIssueCode.GoogleNotSignedIn }, true)]
-    [InlineData(new[] { PrecheckIssueCode.GoogleNotSignedIn, PrecheckIssueCode.TabNotFound }, false)]
+    [InlineData(new[] { PrecheckIssueCode.GoogleForbidden }, true)]
+    [InlineData(new[] { PrecheckIssueCode.GoogleForbidden, PrecheckIssueCode.TabNotFound }, false)]
     public void CanExcelOnly_FollowsPolicy(PrecheckIssueCode[] codes, bool expected)
     {
         var vm = Create(PrecheckFailed(codes), excelOnly: _ => Task.CompletedTask);
@@ -136,7 +136,7 @@ public sealed class SubmitResultViewModelTests
 
     [Fact]
     public void CanExcelOnly_NoCallback_False() =>
-        Assert.False(Create(PrecheckFailed(PrecheckIssueCode.GoogleNotSignedIn)).CanExcelOnly);
+        Assert.False(Create(PrecheckFailed(PrecheckIssueCode.GoogleForbidden)).CanExcelOnly);
 
     [Fact]
     public async Task ExcelOnly_InvokesCallback()

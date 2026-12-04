@@ -32,18 +32,8 @@ public sealed class ReportPopupSubmitTests
             _drafts,
             _clipboard,
             _notifier,
-            Substitute.For<IGoogleAuthService>(),
-            Substitute.For<IFileDialogService>(),
             NullLogger<ReportPopupViewModel>.Instance);
 
-        // Sign-in prompts are covered by ReportPopupSignInTests; here they are declined at once.
-        _vm.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ReportPopupViewModel.SignIn))
-            {
-                _vm.SignIn?.LaterCommand.Execute(null);
-            }
-        };
         _vm.Initialize(_dec03);
         _vm.Rows[0].Ticket = "#282511";
         _vm.Rows[0].HoursText = "4";
@@ -172,10 +162,10 @@ public sealed class ReportPopupSubmitTests
     }
 
     [Fact]
-    public async Task ExcelOnly_GoogleNotSignedIn_WritesExcelAndShowsPartialResult()
+    public async Task ExcelOnly_GoogleForbidden_WritesExcelAndShowsPartialResult()
     {
         _submitter.SubmitAsync(default!, Ct).ReturnsForAnyArgs(
-            PrecheckFailed(new PrecheckIssue(IssueTarget.Sheet, PrecheckIssueCode.GoogleNotSignedIn, "chưa đăng nhập")));
+            PrecheckFailed(new PrecheckIssue(IssueTarget.Sheet, PrecheckIssueCode.GoogleForbidden, "chưa mở quyền")));
         _submitter.SubmitExcelOnlyAsync(default!, Ct).ReturnsForAnyArgs(Partial(TargetStatus.NotAttempted));
         await _vm.SubmitCommand.ExecuteAsync(null);
         Assert.True(_vm.Result!.CanExcelOnly);
@@ -192,7 +182,7 @@ public sealed class ReportPopupSubmitTests
     public async Task ExcelOnly_LayoutIssue_NotOffered()
     {
         _submitter.SubmitAsync(default!, Ct).ReturnsForAnyArgs(PrecheckFailed(
-            new PrecheckIssue(IssueTarget.Sheet, PrecheckIssueCode.GoogleNotSignedIn, "a"),
+            new PrecheckIssue(IssueTarget.Sheet, PrecheckIssueCode.GoogleForbidden, "a"),
             new PrecheckIssue(IssueTarget.Sheet, PrecheckIssueCode.TabNotFound, "b")));
 
         await _vm.SubmitCommand.ExecuteAsync(null);

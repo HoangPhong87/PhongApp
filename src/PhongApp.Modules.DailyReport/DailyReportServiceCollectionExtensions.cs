@@ -1,3 +1,4 @@
+using System.Net.Http;
 using Microsoft.Extensions.DependencyInjection;
 using PhongApp.Core.Settings;
 using PhongApp.Modules.DailyReport.Excel;
@@ -27,12 +28,12 @@ public static class DailyReportServiceCollectionExtensions
         services.AddTransient<ReportPopupViewModel>();
         services.AddSingleton<IReportPopupLauncher, ReportPopupLauncher>();
         services.AddSingleton<DailyReportSettingsViewModel>();
-        services.AddSingleton<IGoogleAuthorizationBroker, GoogleAuthorizationBroker>();
-        services.AddSingleton<IGoogleAuthService, GoogleAuthService>();
         services.AddSingleton<IExcelFileLocator, ExcelFileLocator>();
         services.AddSingleton<IExcelBackupService, ExcelBackupService>();
         services.AddSingleton<IExcelTimesheetWriter, ExcelTimesheetWriter>();
-        services.AddSingleton<ISheetsApiClient, SheetsApiClient>();
+        services.AddSingleton<IPublicSheetReader>(_ => new PublicSheetReader(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }));
+        services.AddSingleton<ISheetCellTyper, PlaywrightSheetCellTyper>();
+        services.AddSingleton<ISheetsApiClient, PublicSheetClient>();
         services.AddSingleton<IGoogleSheetWriter, GoogleSheetWriter>();
         services.AddSingleton<IDailyReportSubmitter, DailyReportSubmitter>();
         return services;

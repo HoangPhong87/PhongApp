@@ -49,33 +49,8 @@
                         <TextBlock Text="Định dạng ngày" Style="{StaticResource Label}" />
                         <TextBox Width="90" Text="{Binding DateHeaderFormat, UpdateSourceTrigger=PropertyChanged}" />
                     </WrapPanel>
-                    <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Margin="0,6,0,0">
-                        <WrapPanel>
-                            <TextBlock Text="Tài khoản Google:" Style="{StaticResource Label}" />
-                            <TextBlock Text="{Binding GoogleStatusText}" FontWeight="SemiBold" Style="{StaticResource Label}" />
-                        </WrapPanel>
-                        <WrapPanel>
-                            <Button Content="Nhập file OAuth client..." Command="{Binding ImportClientSecretsCommand}"
-                                    Padding="10,2" Margin="0,0,8,0" />
-                            <Button Content="Đăng nhập Google" Command="{Binding SignInCommand}" Padding="10,2" Margin="0,0,8,0" />
-                            <Button Content="Huỷ" Command="{Binding SignInCancelCommand}" Padding="10,2" Margin="0,0,8,0"
-                                    Visibility="{Binding IsSigningIn, Converter={StaticResource BoolToVisibility}}" />
-                            <Button Content="Đăng xuất" Command="{Binding SignOutCommand}" Padding="10,2" />
-                        </WrapPanel>
-                        <TextBlock Foreground="Gray" TextWrapping="Wrap" Margin="0,4,0,0"
-                                   Text="Chưa có file OAuth client: hãy nhập file client_secret_*.json (loại Desktop app) trước khi đăng nhập.">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Visibility" Value="Collapsed" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasClientSecrets}" Value="False">
-                                            <Setter Property="Visibility" Value="Visible" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
+                    <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Foreground="Gray" TextWrapping="Wrap" Margin="0,6,0,0"
+                               Text="Không cần đăng nhập Google: Sheet phải được chia sẻ &quot;Bất kỳ ai có đường liên kết&quot; với quyền Người chỉnh sửa. App mở Google Chrome (hoặc Microsoft Edge) chạy ẩn để ghi, mỗi lần mất khoảng 10–20 giây." />
                 </Grid>
             </GroupBox>
 

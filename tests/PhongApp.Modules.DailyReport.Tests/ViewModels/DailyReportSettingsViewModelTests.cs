@@ -2,6 +2,7 @@ using NSubstitute;
 using NSubstitute.ExceptionExtensions;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.ViewModels;
 using PhongApp.Modules.DailyReport.Views;
@@ -34,7 +35,7 @@ public sealed class DailyReportSettingsViewModelTests
     public DailyReportSettingsViewModelTests()
     {
         _settings.Load().Returns(_stored);
-        _vm = new DailyReportSettingsViewModel(_settings, new ReportFormatter(), _dialogs, _launcher, _notifier);
+        _vm = new DailyReportSettingsViewModel(_settings, new ReportFormatter(), _dialogs, _launcher, Substitute.For<IGoogleAuthService>(), _notifier);
     }
 
     [Fact]

@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using PhongApp.Core.Settings;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Scheduling;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.Submit;
@@ -27,6 +28,8 @@ public static class DailyReportServiceCollectionExtensions
         services.AddTransient<ReportPopupViewModel>();
         services.AddSingleton<IReportPopupLauncher, ReportPopupLauncher>();
         services.AddSingleton<DailyReportSettingsViewModel>();
+        services.AddSingleton<IGoogleAuthorizationBroker, GoogleAuthorizationBroker>();
+        services.AddSingleton<IGoogleAuthService, GoogleAuthService>();
         return services;
     }
 }

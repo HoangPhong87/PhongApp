@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.Settings;
 using PhongApp.Modules.DailyReport.Views;
@@ -15,6 +16,11 @@ namespace PhongApp.Modules.DailyReport.ViewModels;
 public sealed partial class DailyReportSettingsViewModel : ObservableObject
 {
     private const string TemplateFileFilter = "Excel (*.xlsx)|*.xlsx";
+    private const string ClientFileFilter = "OAuth client (*.json)|*.json";
+    private const string GoogleTitle = "Đăng nhập Google";
+    private const string NotSignedInText = "Chưa đăng nhập";
+    private const string SignedInText = "Đã đăng nhập";
+    private const string WaitingForBrowserText = "Đang chờ trình duyệt…";
     private const string PreviewError = "Không tạo được xem trước: template phải chứa {tickets} và mẫu câu phải chứa {ticket}";
 
     private static readonly DailyReportData _sampleReport =
@@ -24,21 +30,28 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     private readonly IReportFormatter _formatter;
     private readonly IFileDialogService _dialogs;
     private readonly IReportPopupLauncher _launcher;
+    private readonly IGoogleAuthService _auth;
     private readonly IUserNotifier _notifier;
 
-    // 🟡 Intent: Ports only, so the tab is tested without WPF; IGoogleAuthService is added in task 023.
+    // 🟡 Intent: Ports only, so the tab is tested without WPF. The Google status is read on Load (no disk access
+    //    in the constructor) and refreshed whenever the auth service reports a change.
     public DailyReportSettingsViewModel(
         IDailyReportSettingsAccessor settings,
         IReportFormatter formatter,
         IFileDialogService dialogs,
         IReportPopupLauncher launcher,
+        IGoogleAuthService auth,
         IUserNotifier notifier)
     {
+        ArgumentNullException.ThrowIfNull(auth);
         _settings = settings;
         _formatter = formatter;
         _dialogs = dialogs;
         _launcher = launcher;
+        _auth = auth;
         _notifier = notifier;
+        _auth.StatusChanged += (_, _) => RefreshGoogleStatus();
+        GoogleStatusText = NotSignedInText;
         SpreadsheetUrl = "";
         PersonName = "";
         TabNameFormat = "";
@@ -97,6 +110,23 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string TemplatePreview { get; set; }
 
+    /// <summary>"Chưa đăng nhập", "Đã đăng nhập: {email}", "Đã đăng nhập" (no email claim) or "Đang chờ trình duyệt…".</summary>
+    [ObservableProperty]
+    public partial string GoogleStatusText { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    public partial bool HasClientSecrets { get; set; }
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignOutCommand))]
+    public partial bool IsSignedIn { get; set; }
+
+    /// <summary>True while the browser sign-in is open (may take minutes).</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SignInCommand))]
+    public partial bool IsSigningIn { get; set; }
+
     public ObservableCollection<SettingsError> Errors { get; } = [];
 
     // 🔵 Intent: Every field mirrors the stored settings; errors from a previous save are cleared.
@@ -117,6 +147,7 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
         TemplateFilePath = current.Excel.TemplateFilePath;
         DefaultProjectName = current.Excel.DefaultProjectName;
         Errors.Clear();
+        RefreshGoogleStatus();
     }
 
     // 🔵 Intent: Start from the latest stored settings (`with`), so fields owned elsewhere (ReminderTime) or not on
@@ -192,6 +223,77 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenReportPopup() => _launcher.ShowForToday();
+
+    // 🔵 Intent: Pick client_secret_*.json; the service validates and stores it encrypted. Cancel does nothing.
+    //    The client secret is never shown: errors only carry the service's message.
+    [RelayCommand]
+    private async Task ImportClientSecretsAsync(CancellationToken ct)
+    {
+        if (_dialogs.PickFile(ClientFileFilter, null) is not { } path)
+        {
+            return;
+        }
+
+        var result = await _auth.ImportClientSecretsAsync(path, ct);
+        RefreshGoogleStatus();
+        if (!result.Success)
+        {
+            _notifier.ShowError(GoogleTitle, result.Message ?? "Không nhập được file OAuth client.");
+        }
+    }
+
+    // 🔵 Intent: The browser sign-in can take minutes: the status says so and a cancel command is generated
+    //    (SignInCancelCommand). 🟡 A user cancel needs no error dialog; every other failure shows the message.
+    [RelayCommand(CanExecute = nameof(CanSignIn), IncludeCancelCommand = true)]
+    private async Task SignInAsync(CancellationToken ct)
+    {
+        IsSigningIn = true;
+        RefreshGoogleStatus();
+        AuthOperationResult result;
+        try
+        {
+            result = await _auth.SignInAsync(ct);
+        }
+        finally
+        {
+            IsSigningIn = false;
+            RefreshGoogleStatus();
+        }
+
+        if (!result.Success && result.Error != AuthErrorCode.Cancelled)
+        {
+            _notifier.ShowError(GoogleTitle, result.Message ?? "Đăng nhập Google thất bại.");
+        }
+    }
+
+    private bool CanSignIn() => HasClientSecrets && !IsSigningIn;
+
+    // 🔵 Intent: Deletes the local token; a file error is shown instead of crashing the tab.
+    [RelayCommand(CanExecute = nameof(IsSignedIn))]
+    private async Task SignOutAsync(CancellationToken ct)
+    {
+        try
+        {
+            await _auth.SignOutAsync(ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _notifier.ShowError(GoogleTitle, $"Không xoá được thông tin đăng nhập: {ex.Message}");
+        }
+
+        RefreshGoogleStatus();
+    }
+
+    // 🔵 Intent: Decision Q1 — show the email when the id_token has one, otherwise just "Đã đăng nhập".
+    private void RefreshGoogleStatus()
+    {
+        HasClientSecrets = _auth.HasClientSecrets;
+        IsSignedIn = _auth.IsSignedIn;
+        GoogleStatusText = IsSigningIn ? WaitingForBrowserText
+            : !IsSignedIn ? NotSignedInText
+            : _auth.SignedInEmail is { } email ? $"{SignedInText}: {email}"
+            : SignedInText;
+    }
 
     partial void OnTemplateChanged(string value) => UpdatePreview();
 

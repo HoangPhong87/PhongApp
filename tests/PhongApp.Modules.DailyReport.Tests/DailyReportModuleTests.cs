@@ -8,6 +8,7 @@ using PhongApp.Core.Settings;
 using PhongApp.Core.Time;
 using PhongApp.Core.Ui;
 using PhongApp.Modules.DailyReport.Formatting;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.Scheduling;
 using PhongApp.Modules.DailyReport.Settings;
@@ -48,6 +49,9 @@ public sealed class DailyReportModuleTests
         Assert.Same(provider.GetRequiredService<IReportDraftStore>(), provider.GetRequiredService<IReportDraftStore>());
         Assert.NotSame(provider.GetRequiredService<ReportPopupViewModel>(), provider.GetRequiredService<ReportPopupViewModel>());
         Assert.Same(provider.GetRequiredService<DailyReportSettingsViewModel>(), provider.GetRequiredService<DailyReportSettingsViewModel>());
+        Assert.IsType<GoogleAuthService>(provider.GetRequiredService<IGoogleAuthService>());
+        Assert.IsType<GoogleAuthorizationBroker>(provider.GetRequiredService<IGoogleAuthorizationBroker>());
+        Assert.Same(provider.GetRequiredService<IGoogleAuthService>(), provider.GetRequiredService<IGoogleAuthService>());
     }
 
     [Fact]

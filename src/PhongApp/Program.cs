@@ -21,7 +21,9 @@ public static class Program
     public static int Main(string[] args)
     {
         // Must be the first statement: Velopack runs install/update hooks and may exit the process here.
-        VelopackApp.Build().Run();
+        VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => RemoveAutoStart())
+            .Run();
 
         if (!SingleInstanceGuard.TryAcquire(AppId, out var guard))
         {
@@ -85,6 +87,21 @@ public static class Program
         }
 
         return 0;
+    }
+
+    // 🔵 Intent: Uninstall must not leave a Run entry pointing at a deleted exe. Fast callbacks run before DI and
+    //    logging exist, so the registry service is built directly; a failure must never block the uninstall.
+    private static void RemoveAutoStart()
+    {
+        try
+        {
+            new RegistryAutoStartService(ServiceRegistration.AutoStartValueName, string.Empty).Disable();
+        }
+#pragma warning disable CA1031 // Best effort inside the uninstaller: there is no UI or log to report to.
+        catch (Exception)
+#pragma warning restore CA1031
+        {
+        }
     }
 
     private static void OnUnhandledException(object sender, UnhandledExceptionEventArgs e) =>

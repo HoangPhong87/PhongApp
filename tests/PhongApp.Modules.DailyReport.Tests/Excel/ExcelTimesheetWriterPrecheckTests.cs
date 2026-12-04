@@ -246,11 +246,6 @@ public sealed class ExcelTimesheetWriterPrecheckTests : IDisposable
         _backup.DidNotReceive().Backup(Arg.Any<string>());
     }
 
-    [Fact]
-    public void Write_NotImplementedYet() =>
-        Assert.Throws<NotImplementedException>(() =>
-            _writer.Write(new ExcelWritePlan(TargetPath, false, null, _nov03, 5, [], []), _settings));
-
     private static DailyReportData Report(params (string Ticket, decimal Hours)[] entries) =>
         new(_nov03, [.. entries.Select(e => new ReportEntry(e.Ticket, e.Hours))]);
 

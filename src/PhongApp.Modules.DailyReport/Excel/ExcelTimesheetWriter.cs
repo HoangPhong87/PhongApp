@@ -1,5 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Globalization;
 using System.IO;
 using ClosedXML.Excel;
 using Microsoft.Extensions.Logging;
@@ -60,9 +59,209 @@ public sealed partial class ExcelTimesheetWriter(
         return PlanWrites(report, workbook.Worksheet(layout.WorksheetName), layout, path, source.Value);
     }
 
-    // 🔵 Intent: Implemented in task 019.
-    public ExcelWriteResult Write(ExcelWritePlan plan, ExcelSettings settings) =>
-        throw new NotImplementedException("Excel write is implemented in task 019.");
+    // 🔵 Intent: Apply a pre-check plan without ever leaving a half-written file: everything is built in memory,
+    //    saved to a temp file in the target folder, then swapped in (File.Replace) or moved (new month file).
+    //    🟡 The plan is re-verified against the file first, and the backup is taken just before the swap, so a
+    //    failure at any earlier step leaves the original file and the backup folder untouched.
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Last-chance guard: any failure becomes an ExcelUnexpectedError result and the original file is kept.")]
+    public ExcelWriteResult Write(ExcelWritePlan plan, ExcelSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(plan);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var tempPath = TempPathFor(plan.FilePath);
+        try
+        {
+            if (CheckTarget(plan) is { } targetIssue)
+            {
+                return WriteFail([targetIssue]);
+            }
+
+            using var workbook = TryOpen(plan.CreateFromTemplate ? plan.TemplatePath! : plan.FilePath, out var openIssue);
+            if (workbook is null)
+            {
+                return WriteFail([openIssue!]);
+            }
+
+            var layoutResult = TimesheetLayoutReader.Read(workbook, settings);
+            if (layoutResult.Layout is not { } layout)
+            {
+                return WriteFail([layoutResult.Issue!]);
+            }
+
+            var sheet = workbook.Worksheet(layout.WorksheetName);
+            var verifyIssues = Reverify(plan, sheet, layout);
+            if (verifyIssues.Count > 0)
+            {
+                return WriteFail(verifyIssues);
+            }
+
+            ApplyPlan(plan, settings, workbook, sheet, layout);
+            if (plan.CreateFromTemplate)
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(plan.FilePath)!);
+            }
+
+            workbook.SaveAs(tempPath);
+            return plan.CreateFromTemplate ? PublishNewFile(tempPath, plan.FilePath) : ReplaceExistingFile(tempPath, plan.FilePath);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return WriteFail([Issue(PrecheckIssueCode.TargetFolderNotWritable, $"Không có quyền ghi vào thư mục của file Excel: {Path.GetDirectoryName(plan.FilePath)}")]);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogWriteFailed(logger, ex);
+            return WriteFail([Issue(PrecheckIssueCode.ExcelUnexpectedError, "Lỗi không mong đợi khi ghi file Excel. File gốc không bị thay đổi.")]);
+        }
+        finally
+        {
+            TryDelete(tempPath);
+        }
+    }
+
+    // 🔵 Intent: The situation on disk must still match the plan: an existing file still exists and is not open in
+    //    Excel; a new month file has not been created by someone else in the meantime.
+    private static PrecheckIssue? CheckTarget(ExcelWritePlan plan)
+    {
+        if (plan.CreateFromTemplate)
+        {
+            return File.Exists(plan.FilePath) ? Changed($"File Excel của tháng vừa được tạo trong lúc ghi: {plan.FilePath}") : null;
+        }
+
+        if (!File.Exists(plan.FilePath))
+        {
+            return Changed($"Không còn thấy file Excel: {plan.FilePath}");
+        }
+
+        return FileLockProbe.IsLocked(plan.FilePath) ? LockedIssue() : null;
+    }
+
+    // 🟡 Intent: Rows may have been added, moved or filled since the pre-check (the user edits the file by hand).
+    //    Writing by row number would then hit the wrong ticket, so any mismatch aborts; a filled cell is reported
+    //    exactly like in the pre-check.
+    private static List<PrecheckIssue> Reverify(ExcelWritePlan plan, IXLWorksheet sheet, TimesheetLayout layout)
+    {
+        var moved = layout.DayColumn(plan.Date.Day) != plan.DayColumn
+            || plan.NewRows.Any(e => layout.TaskRowsByKey.ContainsKey(TicketNormalizer.ToMatchKey(e.Ticket)))
+            || plan.ExistingRowWrites.Any(w =>
+                !layout.TaskRowsByKey.TryGetValue(TicketNormalizer.ToMatchKey(w.Ticket), out var row) || row != w.Row);
+        if (moved)
+        {
+            return [Changed("Các dòng ticket trong file Excel đã thay đổi sau khi kiểm tra.")];
+        }
+
+        return [.. plan.ExistingRowWrites
+            .Select(w => TimesheetCellCheck.NotEmptyIssue(sheet.Cell(w.Row, plan.DayColumn), w.Ticket, plan.Date.Day))
+            .OfType<PrecheckIssue>()];
+    }
+
+    // 🔵 Intent: Year/month only for a new file; hours as a fraction of a day in h:mm; new tickets get rows above
+    //    the total row first, then their hours. Excel recalculates every formula when the file is opened.
+    private void ApplyPlan(ExcelWritePlan plan, ExcelSettings settings, XLWorkbook workbook, IXLWorksheet sheet, TimesheetLayout layout)
+    {
+        if (plan.CreateFromTemplate)
+        {
+            sheet.Cell(settings.YearCell.Trim()).Value = plan.Date.Year;
+            sheet.Cell(settings.MonthCell.Trim()).Value = plan.Date.Month;
+        }
+
+        foreach (var write in plan.ExistingRowWrites)
+        {
+            SetHours(sheet.Cell(write.Row, plan.DayColumn), write.Hours);
+        }
+
+        var inserted = TimesheetRowInserter.InsertTicketRows(sheet, layout, plan.NewRows, settings);
+        for (var i = 0; i < inserted.NewRowNumbers.Count; i++)
+        {
+            SetHours(sheet.Cell(inserted.NewRowNumbers[i], plan.DayColumn), plan.NewRows[i].Hours);
+        }
+
+        foreach (var address in inserted.Warnings)
+        {
+            LogFormulaNotExtended(logger, address);
+        }
+
+        workbook.FullCalculationOnLoad = true;
+    }
+
+    private static void SetHours(IXLCell cell, decimal hours)
+    {
+        cell.Value = (double)hours / 24.0;
+        cell.Style.NumberFormat.Format = "h:mm";
+    }
+
+    // 🔵 Intent: File.Move without overwrite: if the month file appeared meanwhile, it is never replaced.
+    private ExcelWriteResult PublishNewFile(string tempPath, string path)
+    {
+        try
+        {
+            File.Move(tempPath, path, overwrite: false);
+        }
+        catch (IOException) when (File.Exists(path))
+        {
+            return WriteFail([Changed($"File Excel của tháng vừa được tạo trong lúc ghi: {path}")]);
+        }
+
+        LogWritten(logger, true);
+        return new ExcelWriteResult(true, null, []);
+    }
+
+    // 🔵 Intent: Probe the lock again right before the swap (Excel may have opened the file while we were saving),
+    //    back up, then File.Replace — an atomic swap on NTFS. A sharing violation at the swap is still "file open".
+    private ExcelWriteResult ReplaceExistingFile(string tempPath, string path)
+    {
+        if (FileLockProbe.IsLocked(path))
+        {
+            return WriteFail([LockedIssue()]);
+        }
+
+        var backupPath = _backup.Backup(path);
+        try
+        {
+            File.Replace(tempPath, path, null);
+        }
+        catch (IOException) when (FileLockProbe.IsLocked(path))
+        {
+            return WriteFail([LockedIssue()]);
+        }
+
+        LogWritten(logger, false);
+        return new ExcelWriteResult(true, backupPath, []);
+    }
+
+    private static string TempPathFor(string path) => Path.Combine(
+        Path.GetDirectoryName(path) ?? "",
+        $"{Path.GetFileNameWithoutExtension(path)}.phongapp-{Guid.NewGuid():N}.tmp.xlsx");
+
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Best-effort cleanup of our own temp file.")]
+    private void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogTempNotDeleted(logger, ex);
+        }
+    }
+
+    private static PrecheckIssue LockedIssue() =>
+        Issue(PrecheckIssueCode.ExcelFileLocked, "File Excel đang mở. Hãy đóng file Excel rồi bấm Thử lại.");
+
+    private static PrecheckIssue Changed(string detail) =>
+        Issue(PrecheckIssueCode.ExcelUnexpectedError, $"{detail} Không ghi gì vào file Excel; hãy bấm Thử lại.");
+
+    private ExcelWriteResult WriteFail(IReadOnlyList<PrecheckIssue> issues)
+    {
+        foreach (var issue in issues)
+        {
+            LogIssue(logger, issue.Code, issue.CellAddress);
+        }
+
+        return new ExcelWriteResult(false, null, issues);
+    }
 
     private ExcelPrecheckResult PlanWrites(
         DailyReportData report, IXLWorksheet sheet, TimesheetLayout layout, string path, (string Path, bool FromTemplate) source)
@@ -83,19 +282,14 @@ public sealed partial class ExcelTimesheetWriter(
             }
 
             var cell = sheet.Cell(row, column);
-            var address = cell.Address.ToStringRelative();
-            if (DescribeExisting(cell) is { } existing)
+            if (TimesheetCellCheck.NotEmptyIssue(cell, ticket, day) is { } notEmpty)
             {
-                issues.Add(new PrecheckIssue(
-                    IssueTarget.Excel,
-                    PrecheckIssueCode.ExcelCellNotEmpty,
-                    string.Create(CultureInfo.InvariantCulture, $"Ô {address} — ticket {ticket}, ngày {day:00} — đã có {existing}"),
-                    address));
-                LogIssue(logger, PrecheckIssueCode.ExcelCellNotEmpty, address);
+                issues.Add(notEmpty);
+                LogIssue(logger, notEmpty.Code, notEmpty.CellAddress);
                 continue;
             }
 
-            writes.Add(new ExcelCellWrite(row, address, ticket, entry.Hours));
+            writes.Add(new ExcelCellWrite(row, cell.Address.ToStringRelative(), ticket, entry.Hours));
         }
 
         if (issues.Count > 0)
@@ -170,15 +364,22 @@ public sealed partial class ExcelTimesheetWriter(
     }
 
     // 🔵 Intent: Read through a shared read-only stream so neither Excel nor the lock probe is disturbed.
-    //    🟡 Any failure to parse the package is an expected "unreadable file" issue, not a crash.
+    //    🟡 The bytes are copied to memory: ClosedXML re-reads its source stream on SaveAs, and the file handle
+    //    must be closed before the file is replaced. A parse failure is an "unreadable file" issue, not a crash.
     [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "ClosedXML/OpenXML throw many exception types for a corrupt package.")]
     private XLWorkbook? TryOpen(string path, out PrecheckIssue? issue)
     {
         issue = null;
         try
         {
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            return new XLWorkbook(stream);
+            var buffer = new MemoryStream();
+            using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+            {
+                stream.CopyTo(buffer);
+            }
+
+            buffer.Position = 0;
+            return new XLWorkbook(buffer);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -186,43 +387,6 @@ public sealed partial class ExcelTimesheetWriter(
             issue = Issue(PrecheckIssueCode.ExcelFileUnreadable, $"Không đọc được file Excel (file hỏng hoặc không phải .xlsx): {path}");
             return null;
         }
-    }
-
-    // 🟡 Intent: Conservative: blank or a number/time equal to 0 is empty; anything else (hours, text, formula,
-    //    boolean, error) blocks the write. Returns the text shown to the user, or null when the cell is empty.
-    private static string? DescribeExisting(IXLCell cell)
-    {
-        if (cell.HasFormula)
-        {
-            return "công thức";
-        }
-
-        var value = cell.Value;
-        if (value.IsBlank)
-        {
-            return null;
-        }
-
-        if (value.IsNumber || value.IsTimeSpan || value.IsDateTime)
-        {
-            var days = value.GetUnifiedNumber();
-            if (days == 0)
-            {
-                return null;
-            }
-
-            return days > 0
-                ? HoursText.ToHmm((decimal)days * 24m)
-                : days.ToString(CultureInfo.InvariantCulture);
-        }
-
-        if (value.IsText)
-        {
-            var text = value.GetText();
-            return text.Length == 0 ? null : $"\"{text}\"";
-        }
-
-        return value.ToString(CultureInfo.InvariantCulture);
     }
 
     private ExcelPrecheckResult Fail(PrecheckIssueCode code, string message) => Fail(Issue(code, message));
@@ -240,4 +404,16 @@ public sealed partial class ExcelTimesheetWriter(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Could not open the Excel workbook")]
     private static partial void LogOpenFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unexpected error while writing the Excel timesheet; the original file was kept")]
+    private static partial void LogWriteFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Total-row formula at {CellAddress} is not a simple SUM and was left unchanged")]
+    private static partial void LogFormulaNotExtended(ILogger logger, string cellAddress);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Could not delete the temporary Excel file")]
+    private static partial void LogTempNotDeleted(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Excel timesheet written (new file from template: {CreatedFromTemplate})")]
+    private static partial void LogWritten(ILogger logger, bool createdFromTemplate);
 }

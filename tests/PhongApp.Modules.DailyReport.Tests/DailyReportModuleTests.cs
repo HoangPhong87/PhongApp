@@ -7,6 +7,7 @@ using PhongApp.Core.Platform;
 using PhongApp.Core.Settings;
 using PhongApp.Core.Time;
 using PhongApp.Core.Ui;
+using PhongApp.Modules.DailyReport.Excel;
 using PhongApp.Modules.DailyReport.Formatting;
 using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Models;
@@ -34,7 +35,6 @@ public sealed class DailyReportModuleTests
     public void ConfigureServices_WithHostServices_AllResolve()
     {
         var services = HostServices();
-        services.AddSingleton(Substitute.For<IDailyReportSubmitter>());
 
         new DailyReportModule().ConfigureServices(services);
 
@@ -52,58 +52,13 @@ public sealed class DailyReportModuleTests
         Assert.IsType<GoogleAuthService>(provider.GetRequiredService<IGoogleAuthService>());
         Assert.IsType<GoogleAuthorizationBroker>(provider.GetRequiredService<IGoogleAuthorizationBroker>());
         Assert.Same(provider.GetRequiredService<IGoogleAuthService>(), provider.GetRequiredService<IGoogleAuthService>());
-    }
-
-    [Fact]
-    public void ConfigureServices_NoSubmitter_RegistersPlaceholderSoValidationPasses()
-    {
-        var services = HostServices();
-
-        new DailyReportModule().ConfigureServices(services);
-
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true });
-        Assert.IsType<PendingReportSubmitter>(provider.GetRequiredService<IDailyReportSubmitter>());
+        Assert.IsType<ExcelFileLocator>(provider.GetRequiredService<IExcelFileLocator>());
+        Assert.IsType<ExcelBackupService>(provider.GetRequiredService<IExcelBackupService>());
+        Assert.IsType<ExcelTimesheetWriter>(provider.GetRequiredService<IExcelTimesheetWriter>());
+        Assert.IsType<SheetsApiClient>(provider.GetRequiredService<ISheetsApiClient>());
+        Assert.IsType<GoogleSheetWriter>(provider.GetRequiredService<IGoogleSheetWriter>());
+        Assert.IsType<DailyReportSubmitter>(provider.GetRequiredService<IDailyReportSubmitter>());
         Assert.NotNull(provider.GetRequiredService<ReportPopupViewModel>());
-    }
-
-    [Fact]
-    public void ConfigureServices_SubmitterAddedLater_Wins()
-    {
-        var services = HostServices();
-        var real = Substitute.For<IDailyReportSubmitter>();
-
-        new DailyReportModule().ConfigureServices(services);
-        services.AddSingleton(real);
-
-        using var provider = services.BuildServiceProvider();
-        Assert.Same(real, provider.GetRequiredService<IDailyReportSubmitter>());
-    }
-
-    [Fact]
-    public async Task PendingSubmitter_ReturnsPrecheckFailedWithClipboardText()
-    {
-        var settings = Substitute.For<IDailyReportSettingsAccessor>();
-        settings.Load().Returns(new DailyReportSettings());
-        var submitter = new PendingReportSubmitter(new ReportFormatter(), settings);
-        var report = new DailyReportData(new DateOnly(2026, 12, 3), [new ReportEntry("#282511", 4m)]);
-
-        var results = new[]
-        {
-            await submitter.SubmitAsync(report, TestContext.Current.CancellationToken),
-            await submitter.SubmitExcelOnlyAsync(report, TestContext.Current.CancellationToken),
-        };
-
-        foreach (var result in results)
-        {
-            Assert.Equal(SubmitOutcome.PrecheckFailed, result.Outcome);
-            Assert.Equal((TargetStatus.NotAttempted, TargetStatus.NotAttempted), (result.Excel, result.Sheet));
-            Assert.NotEmpty(Assert.Single(result.Issues).Message);
-            Assert.Contains("#282511 を対応します。", result.ClipboardText, StringComparison.Ordinal);
-            Assert.Contains("#282511 — 4:00", result.ClipboardText, StringComparison.Ordinal);
-        }
-
-        var retried = await submitter.RetryFailedAsync(results[0], report, TestContext.Current.CancellationToken);
-        Assert.Equal(SubmitOutcome.PrecheckFailed, retried.Outcome);
     }
 
     [Fact]

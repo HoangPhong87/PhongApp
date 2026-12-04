@@ -14,7 +14,7 @@ namespace PhongApp.Modules.DailyReport;
 public static class DailyReportServiceCollectionExtensions
 {
     // 🔵 Intent: Lifetimes from task 013: singletons for shared state (settings, scheduler, draft, launcher), a new
-    //    popup ViewModel per show. 🟡 The submitter placeholder uses TryAdd so task 024's registration replaces it.
+    //    popup ViewModel per show; the tab ViewModel is a singleton like its view. 🟡 The submitter placeholder uses TryAdd so task 024's registration replaces it.
     public static IServiceCollection AddDailyReport(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -26,6 +26,7 @@ public static class DailyReportServiceCollectionExtensions
         services.TryAddSingleton<IDailyReportSubmitter, PendingReportSubmitter>();
         services.AddTransient<ReportPopupViewModel>();
         services.AddSingleton<IReportPopupLauncher, ReportPopupLauncher>();
+        services.AddSingleton<DailyReportSettingsViewModel>();
         return services;
     }
 }

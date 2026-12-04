@@ -1,13 +1,13 @@
 using System.Windows;
-using System.Windows.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using PhongApp.Core.Modules;
 using PhongApp.Modules.DailyReport.Scheduling;
+using PhongApp.Modules.DailyReport.ViewModels;
 using PhongApp.Modules.DailyReport.Views;
 
 namespace PhongApp.Modules.DailyReport;
 
-// 🔵 Intent: Daily report module: popup from the scheduler and the tray (task 013). The tab view is task 014.
+// 🔵 Intent: Daily report module: settings tab (task 014), popup from the scheduler and the tray (task 013).
 public sealed class DailyReportModule : IAppModule
 {
     public string Id => "daily-report";
@@ -18,8 +18,13 @@ public sealed class DailyReportModule : IAppModule
 
     public void ConfigureServices(IServiceCollection services) => services.AddDailyReport();
 
-    public FrameworkElement CreateView(IServiceProvider services) =>
-        new TextBlock { Text = "Báo cáo hàng ngày (đang phát triển)", Margin = new Thickness(16) };
+    // 🔵 Intent: The tab (S2) is the settings form; values are loaded once when the view is created.
+    public FrameworkElement CreateView(IServiceProvider services)
+    {
+        var viewModel = services.GetRequiredService<DailyReportSettingsViewModel>();
+        viewModel.LoadCommand.Execute(null);
+        return new DailyReportView { DataContext = viewModel };
+    }
 
     // 🔵 Intent: Reminder → popup, then start the scheduler. 🟡 On host stop (ct) the handler is removed and the
     //    scheduler shut down so no popup appears while the app exits.

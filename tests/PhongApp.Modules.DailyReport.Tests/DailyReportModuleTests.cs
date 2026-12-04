@@ -47,6 +47,7 @@ public sealed class DailyReportModuleTests
         Assert.Same(provider.GetRequiredService<IReportScheduler>(), provider.GetRequiredService<IReportScheduler>());
         Assert.Same(provider.GetRequiredService<IReportDraftStore>(), provider.GetRequiredService<IReportDraftStore>());
         Assert.NotSame(provider.GetRequiredService<ReportPopupViewModel>(), provider.GetRequiredService<ReportPopupViewModel>());
+        Assert.Same(provider.GetRequiredService<DailyReportSettingsViewModel>(), provider.GetRequiredService<DailyReportSettingsViewModel>());
     }
 
     [Fact]

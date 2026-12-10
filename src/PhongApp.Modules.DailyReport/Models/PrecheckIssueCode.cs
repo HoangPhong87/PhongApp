@@ -27,5 +27,7 @@ public enum PrecheckIssueCode
     WorksheetNotFound,
     TotalRowNotFound,
     ExcelCellNotEmpty,
+    NoteRowNotFound,
+    ExcelNoteNotEmpty,
     ExcelUnexpectedError,
 }

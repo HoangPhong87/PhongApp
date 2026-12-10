@@ -8,4 +8,5 @@ public sealed record ExcelWritePlan(
     DateOnly Date,
     int DayColumn,
     IReadOnlyList<ExcelCellWrite> ExistingRowWrites,
-    IReadOnlyList<ReportEntry> NewRows);
+    IReadOnlyList<ReportEntry> NewRows,
+    ExcelNoteWrite? NoteWrite = null);

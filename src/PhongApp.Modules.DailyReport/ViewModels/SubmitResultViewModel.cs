@@ -103,6 +103,7 @@ public sealed partial class SubmitResultViewModel : ObservableObject
     {
         TargetStatus.Written => "✓ đã ghi",
         TargetStatus.Failed => "✗ lỗi",
+        TargetStatus.Skipped => "— không cần ghi",
         _ => "— chưa ghi",
     };
 

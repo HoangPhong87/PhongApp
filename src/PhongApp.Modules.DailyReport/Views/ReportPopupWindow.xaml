@@ -29,14 +29,42 @@
         </StackPanel>
 
         <StackPanel>
-            <Grid Margin="0,0,0,4">
+            <Grid Margin="0,0,0,10">
+                <Grid.Style>
+                    <Style TargetType="Grid">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding HasFixedRow}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Grid.Style>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="100" />
                     <ColumnDefinition Width="40" />
                 </Grid.ColumnDefinitions>
-                <TextBlock Text="Mã ticket" FontWeight="SemiBold" />
-                <TextBlock Grid.Column="1" Text="Số giờ" FontWeight="SemiBold" Margin="8,0,0,0" />
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="{Binding FixedLabel}" FontWeight="SemiBold" VerticalAlignment="Center"
+                           ToolTip="Dòng cố định: chỉ nhập số giờ, để trống nếu hôm nay không làm" />
+                <TextBox Grid.Column="1" Text="{Binding FixedHoursText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0" />
+                <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding FixedHoursError}"
+                           Style="{StaticResource ErrorText}" Margin="8,0,0,0" />
+            </Grid>
+
+            <Grid Margin="0,0,0,4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="100" />
+                    <ColumnDefinition Width="40" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="Ticket / nội dung" FontWeight="SemiBold" />
+                <TextBlock Grid.Column="1" Text="Loại" FontWeight="SemiBold" Margin="8,0,0,0" Width="110" />
+                <TextBlock Grid.Column="2" Text="Số giờ" FontWeight="SemiBold" Margin="8,0,0,0" />
             </Grid>
 
             <ItemsControl ItemsSource="{Binding Rows}" IsTabStop="False">
@@ -45,6 +73,7 @@
                         <Grid Margin="0,0,0,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="100" />
                                 <ColumnDefinition Width="40" />
                             </Grid.ColumnDefinitions>
@@ -52,13 +81,19 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
-                            <TextBox Text="{Binding Ticket, UpdateSourceTrigger=PropertyChanged}" />
-                            <TextBox Grid.Column="1" Text="{Binding HoursText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0" />
-                            <Button Grid.Column="2" Content="✕" ToolTip="Xoá dòng" Margin="8,0,0,0" IsTabStop="False"
+                            <TextBox Text="{Binding Ticket, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="111222, #111222 mô tả, bug 333444, nhiều mục cách nhau dấu phẩy, hoặc một câu kết thúc bằng 。" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0" Width="110">
+                                <RadioButton Content="Task" IsChecked="{Binding IsTask}" IsTabStop="False" />
+                                <RadioButton Content="調査" IsChecked="{Binding IsResearch}" IsTabStop="False" Margin="10,0,0,0" />
+                            </StackPanel>
+                            <TextBox Grid.Column="2" Text="{Binding HoursText, UpdateSourceTrigger=PropertyChanged}" Margin="8,0,0,0"
+                                     ToolTip="Để trống thì dòng này không được gửi" />
+                            <Button Grid.Column="3" Content="✕" ToolTip="Xoá dòng" Margin="8,0,0,0" IsTabStop="False"
                                     Command="{Binding DataContext.RemoveRowCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     CommandParameter="{Binding}" />
                             <TextBlock Grid.Row="1" Text="{Binding TicketError}" Style="{StaticResource ErrorText}" />
-                            <TextBlock Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding HoursError}"
+                            <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="2" Text="{Binding HoursError}"
                                        Style="{StaticResource ErrorText}" Margin="8,0,0,0" />
                         </Grid>
                     </DataTemplate>
@@ -73,6 +108,20 @@
                 </TextBlock>
             </DockPanel>
             <TextBlock Text="{Binding FormError}" Style="{StaticResource ErrorText}" Margin="0,8,0,0" />
+
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <TextBlock Text="Nghỉ:" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0" />
+                <RadioButton Content="Không nghỉ" GroupName="Leave" IsChecked="{Binding IsLeaveNone}" VerticalAlignment="Center" />
+                <RadioButton Content="AM休" GroupName="Leave" IsChecked="{Binding IsLeaveAm}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <RadioButton Content="PM休" GroupName="Leave" IsChecked="{Binding IsLeavePm}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <RadioButton Content="休み" GroupName="Leave" IsChecked="{Binding IsLeaveHours}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <RadioButton Content="用事" GroupName="Leave" IsChecked="{Binding IsLeaveErrand}" VerticalAlignment="Center" Margin="10,0,0,0" />
+                <TextBox Text="{Binding LeaveHoursText, UpdateSourceTrigger=PropertyChanged}" Width="50" Margin="12,0,4,0"
+                         IsEnabled="{Binding IsLeaveHours}" ToolTip="Số giờ nghỉ; để trống = nghỉ cả ngày" />
+                <TextBlock Text="giờ" VerticalAlignment="Center" />
+            </StackPanel>
+            <TextBlock Text="{Binding LeaveHoursError}" Style="{StaticResource ErrorText}" Margin="0,4,0,0" />
+            <TextBlock Text="Thông tin nghỉ chỉ ghi vào ô Note của file Excel, không lên Google Sheet." Foreground="Gray" Margin="0,4,0,0" />
 
             <TextBlock Text="Xem trước nội dung ghi vào Google Sheet" Margin="0,16,0,4" />
             <TextBox Text="{Binding PreviewSheetText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"

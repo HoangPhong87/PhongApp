@@ -240,9 +240,55 @@ public sealed class ExcelTimesheetWriterWriteTests : IDisposable
         Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!));
     }
 
-    private ExcelWritePlan PlanFor(DateOnly date, params (string Ticket, decimal Hours)[] entries)
+    [Fact]
+    public void Write_NewRowAndLeave_NoteStaysOnNoteRow()
     {
-        var report = new DailyReportData(date, [.. entries.Select(e => new ReportEntry(e.Ticket, e.Hours))]);
+        var path = SaveMonthFile(new TimesheetFixtureBuilder(), _nov03);
+        var plan = PlanWith(new DailyReportData(_nov03, [new ReportEntry("#300001 mô tả", 4m)], "AM休"));
+
+        Assert.True(_writer.Write(plan, _settings).Success);
+
+        using var workbook = new XLWorkbook(path);
+        var sheet = Sheet(workbook);
+        Assert.Equal("#300001", sheet.Cell("B18").GetString());
+        Assert.Equal("Note", sheet.Cell("B20").GetString());
+        Assert.Equal("AM休", sheet.Cell("E20").GetString());
+        Assert.True(sheet.Cell("E19").Value.IsBlank || sheet.Cell("E19").HasFormula);
+    }
+
+    [Fact]
+    public void Write_LeaveOnly_WritesOnlyNote()
+    {
+        var path = SaveMonthFile(new TimesheetFixtureBuilder(), _nov03);
+
+        Assert.True(_writer.Write(PlanWith(new DailyReportData(_nov03, [], "休み")), _settings).Success);
+
+        using var workbook = new XLWorkbook(path);
+        var sheet = Sheet(workbook);
+        Assert.Equal("休み", sheet.Cell("E19").GetString());
+        Assert.True(sheet.Cell("E11").Value.IsBlank);
+    }
+
+    [Fact]
+    public void Write_NoteFilledAfterPrecheck_ExcelNoteNotEmptyAndFileUnchanged()
+    {
+        var path = SaveMonthFile(new TimesheetFixtureBuilder(), _nov03);
+        var plan = PlanWith(new DailyReportData(_nov03, [new ReportEntry("#282511", 4m)], "AM休"));
+        SaveMonthFile(new TimesheetFixtureBuilder().WithText("E19", "PM休"), _nov03);
+        var before = Hash(path);
+
+        var result = _writer.Write(plan, _settings);
+
+        Assert.False(result.Success);
+        Assert.Equal(PrecheckIssueCode.ExcelNoteNotEmpty, Assert.Single(result.Issues).Code);
+        Assert.Equal(before, Hash(path));
+    }
+
+    private ExcelWritePlan PlanFor(DateOnly date, params (string Ticket, decimal Hours)[] entries) =>
+        PlanWith(new DailyReportData(date, [.. entries.Select(e => new ReportEntry(e.Ticket, e.Hours))]));
+
+    private ExcelWritePlan PlanWith(DailyReportData report)
+    {
         var precheck = _writer.Precheck(report, _settings);
         Assert.True(precheck.IsOk, string.Join("; ", precheck.Issues.Select(i => i.Message)));
         return precheck.Plan!;

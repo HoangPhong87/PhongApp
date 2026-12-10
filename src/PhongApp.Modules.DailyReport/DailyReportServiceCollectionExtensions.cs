@@ -25,6 +25,7 @@ public static class DailyReportServiceCollectionExtensions
         services.AddSingleton<IReportFormatter, ReportFormatter>();
         services.AddSingleton<IReportScheduler, ReportScheduler>();
         services.AddSingleton<IReportDraftStore, InMemoryReportDraftStore>();
+        services.AddSingleton<IRecentTicketsStore, JsonRecentTicketsStore>();
         services.AddTransient<ReportPopupViewModel>();
         services.AddSingleton<IReportPopupLauncher, ReportPopupLauncher>();
         services.AddSingleton<DailyReportSettingsViewModel>();

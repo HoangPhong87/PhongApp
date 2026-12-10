@@ -123,6 +123,92 @@ public sealed class ExcelTimesheetWriterPrecheckTests : IDisposable
     }
 
     [Fact]
+    public void Precheck_TypedForms_MatchedByCanonicalExcelLabel()
+    {
+        SaveTarget(new TimesheetFixtureBuilder().WithTicket(15, "Refactor +free test"));
+        var report = new DailyReportData(_nov03, [
+            new ReportEntry("Refactor + free test", 1m, IsFixed: true),
+            new ReportEntry("282511", 2m),
+            new ReportEntry("#289126 mô tả", 1m),
+            new ReportEntry("#300001のフィードバック を対応します。", 1m),
+            new ReportEntry("bug 300002", 1m),
+        ]);
+
+        var plan = _writer.Precheck(report, _settings).Plan!;
+
+        Assert.Equal(
+            [new ExcelCellWrite(15, "E15", "Refactor + free test", 1m), new ExcelCellWrite(11, "E11", "#282511", 2m), new ExcelCellWrite(10, "E10", "#289126", 1m)],
+            plan.ExistingRowWrites);
+        Assert.Equal(["#300001", "bug 300002"], plan.NewRows.Select(e => e.Ticket));
+    }
+
+    [Fact]
+    public void Precheck_LeaveEmptyNoteCell_PlansNoteWrite()
+    {
+        SaveTarget(new TimesheetFixtureBuilder());
+
+        var plan = _writer.Precheck(Report(("#282511", 4m)) with { LeaveNote = "AM休" }, _settings).Plan!;
+
+        Assert.Equal(new ExcelNoteWrite(19, "E19", "AM休"), plan.NoteWrite);
+    }
+
+    [Fact]
+    public void Precheck_LeaveOnly_PlansOnlyNote()
+    {
+        SaveTarget(new TimesheetFixtureBuilder());
+
+        var plan = _writer.Precheck(new DailyReportData(_nov03, [], "休み"), _settings).Plan!;
+
+        Assert.Empty(plan.ExistingRowWrites);
+        Assert.Empty(plan.NewRows);
+        Assert.Equal(new ExcelNoteWrite(19, "E19", "休み"), plan.NoteWrite);
+    }
+
+    [Fact]
+    public void Precheck_NoLeave_NoNoteWriteEvenWithoutNoteRow()
+    {
+        SaveTarget(new TimesheetFixtureBuilder().WithoutNoteRow());
+
+        var result = _writer.Precheck(Report(("#282511", 4m)), _settings);
+
+        Assert.True(result.IsOk);
+        Assert.Null(result.Plan!.NoteWrite);
+    }
+
+    [Fact]
+    public void Precheck_NoteCellSameText_NothingToWrite()
+    {
+        SaveTarget(new TimesheetFixtureBuilder().WithText("E19", " AM休 "));
+
+        var result = _writer.Precheck(Report(("#282511", 4m)) with { LeaveNote = "AM休" }, _settings);
+
+        Assert.True(result.IsOk);
+        Assert.Null(result.Plan!.NoteWrite);
+    }
+
+    [Fact]
+    public void Precheck_NoteCellOtherText_ExcelNoteNotEmpty()
+    {
+        SaveTarget(new TimesheetFixtureBuilder().WithText("E19", "PM休"));
+
+        var issue = Assert.Single(_writer.Precheck(Report(("#282511", 4m)) with { LeaveNote = "AM休" }, _settings).Issues);
+
+        Assert.Equal((PrecheckIssueCode.ExcelNoteNotEmpty, "E19"), (issue.Code, issue.CellAddress));
+        Assert.Equal("Ô E19 — Note ngày 03 — đã có \"PM休\"", issue.Message);
+    }
+
+    [Fact]
+    public void Precheck_LeaveWithoutNoteRow_NoteRowNotFound()
+    {
+        SaveTarget(new TimesheetFixtureBuilder().WithoutNoteRow());
+
+        var issue = Assert.Single(_writer.Precheck(Report(("#282511", 4m)) with { LeaveNote = "AM休" }, _settings).Issues);
+
+        Assert.Equal(PrecheckIssueCode.NoteRowNotFound, issue.Code);
+        Assert.Equal("File Excel không có dòng 'Note' dưới dòng 'Tổng thời gian' để ghi ngày nghỉ", issue.Message);
+    }
+
+    [Fact]
     public void Precheck_TargetMissingTemplatePresent_CreateFromTemplate()
     {
         new TimesheetFixtureBuilder().WithTicket(15, "#300001").SaveTo(_settings.TemplateFilePath);

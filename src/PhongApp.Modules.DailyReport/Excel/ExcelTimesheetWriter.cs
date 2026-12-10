@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO;
 using ClosedXML.Excel;
 using Microsoft.Extensions.Logging;
@@ -146,24 +147,38 @@ public sealed partial class ExcelTimesheetWriter(
             || plan.NewRows.Any(e => layout.TaskRowsByKey.ContainsKey(TicketNormalizer.ToMatchKey(e.Ticket)))
             || plan.ExistingRowWrites.Any(w =>
                 !layout.TaskRowsByKey.TryGetValue(TicketNormalizer.ToMatchKey(w.Ticket), out var row) || row != w.Row);
-        if (moved)
+        if (moved || (plan.NoteWrite is { } note && layout.NoteRow != note.Row))
         {
             return [Changed("Các dòng ticket trong file Excel đã thay đổi sau khi kiểm tra.")];
         }
 
-        return [.. plan.ExistingRowWrites
+        var issues = plan.ExistingRowWrites
             .Select(w => TimesheetCellCheck.NotEmptyIssue(sheet.Cell(w.Row, plan.DayColumn), w.Ticket, plan.Date.Day))
-            .OfType<PrecheckIssue>()];
+            .OfType<PrecheckIssue>()
+            .ToList();
+        if (plan.NoteWrite is { } noteWrite
+            && NoteIssue(sheet.Cell(noteWrite.Row, plan.DayColumn), noteWrite.Text, plan.Date.Day, out _) is { } noteIssue)
+        {
+            issues.Add(noteIssue);
+        }
+
+        return issues;
     }
 
-    // 🔵 Intent: Year/month only for a new file; hours as a fraction of a day in h:mm; new tickets get rows above
-    //    the total row first, then their hours. Excel recalculates every formula when the file is opened.
+    // 🔵 Intent: Year/month only for a new file; hours as a fraction of a day in h:mm; the leave note goes into the
+    //    Note row before any row is inserted (insertion pushes it down with its contents); new tickets get rows above
+    //    the total row, then their hours. Excel recalculates every formula when the file is opened.
     private void ApplyPlan(ExcelWritePlan plan, ExcelSettings settings, XLWorkbook workbook, IXLWorksheet sheet, TimesheetLayout layout)
     {
         if (plan.CreateFromTemplate)
         {
             sheet.Cell(settings.YearCell.Trim()).Value = plan.Date.Year;
             sheet.Cell(settings.MonthCell.Trim()).Value = plan.Date.Month;
+        }
+
+        if (plan.NoteWrite is { } note)
+        {
+            sheet.Cell(note.Row, plan.DayColumn).Value = note.Text;
         }
 
         foreach (var write in plan.ExistingRowWrites)
@@ -274,8 +289,8 @@ public sealed partial class ExcelTimesheetWriter(
 
         foreach (var entry in report.Entries)
         {
-            var ticket = TicketNormalizer.ToOutput(entry.Ticket);
-            if (!layout.TaskRowsByKey.TryGetValue(TicketNormalizer.ToMatchKey(entry.Ticket), out var row))
+            var ticket = ReportFormatter.ExcelLabel(entry);
+            if (!layout.TaskRowsByKey.TryGetValue(TicketNormalizer.ToMatchKey(ticket), out var row))
             {
                 newRows.Add(entry with { Ticket = ticket });
                 continue;
@@ -285,11 +300,16 @@ public sealed partial class ExcelTimesheetWriter(
             if (TimesheetCellCheck.NotEmptyIssue(cell, ticket, day) is { } notEmpty)
             {
                 issues.Add(notEmpty);
-                LogIssue(logger, notEmpty.Code, notEmpty.CellAddress);
                 continue;
             }
 
             writes.Add(new ExcelCellWrite(row, cell.Address.ToStringRelative(), ticket, entry.Hours));
+        }
+
+        var noteWrite = PlanNote(report, sheet, layout, column, issues);
+        foreach (var issue in issues)
+        {
+            LogIssue(logger, issue.Code, issue.CellAddress);
         }
 
         if (issues.Count > 0)
@@ -298,8 +318,52 @@ public sealed partial class ExcelTimesheetWriter(
         }
 
         var plan = new ExcelWritePlan(
-            path, source.FromTemplate, source.FromTemplate ? source.Path : null, report.Date, column, writes, newRows);
+            path, source.FromTemplate, source.FromTemplate ? source.Path : null, report.Date, column, writes, newRows, noteWrite);
         return new ExcelPrecheckResult(plan, []);
+    }
+
+    // 🔵 Intent: The leave note goes only into the Note row (old app). Never overwrite: other text there is an issue,
+    //    the same text means nothing to write. A missing Note row matters only when there is a leave to write.
+    private static ExcelNoteWrite? PlanNote(DailyReportData report, IXLWorksheet sheet, TimesheetLayout layout, int column, List<PrecheckIssue> issues)
+    {
+        var note = report.LeaveNote.Trim();
+        if (note.Length == 0)
+        {
+            return null;
+        }
+
+        if (layout.NoteRow is not { } noteRow)
+        {
+            issues.Add(Issue(PrecheckIssueCode.NoteRowNotFound, "File Excel không có dòng 'Note' dưới dòng 'Tổng thời gian' để ghi ngày nghỉ"));
+            return null;
+        }
+
+        var cell = sheet.Cell(noteRow, column);
+        if (NoteIssue(cell, note, report.Date.Day, out var sameText) is { } issue)
+        {
+            issues.Add(issue);
+            return null;
+        }
+
+        return sameText ? null : new ExcelNoteWrite(noteRow, cell.Address.ToStringRelative(), note);
+    }
+
+    private static PrecheckIssue? NoteIssue(IXLCell cell, string note, int day, out bool sameText)
+    {
+        var existing = cell.HasFormula ? null : cell.GetString().Trim();
+        sameText = existing == note;
+        if (sameText || (existing is { Length: 0 } && !cell.HasFormula))
+        {
+            return null;
+        }
+
+        var address = cell.Address.ToStringRelative();
+        var shown = existing is null ? "công thức" : $"\"{existing}\"";
+        return new PrecheckIssue(
+            IssueTarget.Excel,
+            PrecheckIssueCode.ExcelNoteNotEmpty,
+            string.Create(CultureInfo.InvariantCulture, $"Ô {address} — Note ngày {day:00} — đã có {shown}"),
+            address);
     }
 
     // 🔵 Intent: The month's file if it exists, otherwise the template (the file is created on write).

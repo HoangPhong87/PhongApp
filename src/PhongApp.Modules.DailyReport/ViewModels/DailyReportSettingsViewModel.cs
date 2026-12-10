@@ -17,8 +17,8 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     private const string TemplateFileFilter = "Excel (*.xlsx)|*.xlsx";
     private const string PreviewError = "Không tạo được xem trước: template phải chứa {tickets} và mẫu câu phải chứa {ticket}";
 
-    private static readonly DailyReportData _sampleReport =
-        new(new DateOnly(2026, 1, 5), [new ReportEntry("#100001", 4m), new ReportEntry("#100002", 4m)]);
+    private static readonly ReportEntry[] _sampleEntries =
+        [new("#100001", 3m), new("bug 100002", 1m), new("#100003", 2m, WorkAction.Research)];
 
     private readonly IDailyReportSettingsAccessor _settings;
     private readonly IReportFormatter _formatter;
@@ -47,6 +47,11 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
         DateHeaderFormat = "";
         Template = "";
         TicketSentenceTemplate = "";
+        ResearchSentenceTemplate = "";
+        TicketFormat = "";
+        BugFormat = "";
+        FixedTaskLabel = "";
+        NoteRowLabel = "";
         ExcelFolder = "";
         FileNamePattern = "";
         TemplateFilePath = "";
@@ -82,6 +87,22 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     public partial string TicketSentenceTemplate { get; set; }
 
     [ObservableProperty]
+    public partial string ResearchSentenceTemplate { get; set; }
+
+    [ObservableProperty]
+    public partial string TicketFormat { get; set; }
+
+    [ObservableProperty]
+    public partial string BugFormat { get; set; }
+
+    /// <summary>Label of the fixed first row of the popup; empty = no fixed row.</summary>
+    [ObservableProperty]
+    public partial string FixedTaskLabel { get; set; }
+
+    [ObservableProperty]
+    public partial string NoteRowLabel { get; set; }
+
+    [ObservableProperty]
     public partial string ExcelFolder { get; set; }
 
     [ObservableProperty]
@@ -93,7 +114,7 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     [ObservableProperty]
     public partial string DefaultProjectName { get; set; }
 
-    /// <summary>The template rendered with sample tickets #100001 and #100002, or an error text.</summary>
+    /// <summary>The template rendered with sample items (fixed row, Task, bug, 調査), or an error text.</summary>
     [ObservableProperty]
     public partial string TemplatePreview { get; set; }
 
@@ -112,6 +133,11 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
         DateHeaderFormat = current.Sheet.DateHeaderFormat;
         Template = current.Template;
         TicketSentenceTemplate = current.TicketSentenceTemplate;
+        ResearchSentenceTemplate = current.ResearchSentenceTemplate;
+        TicketFormat = current.TicketFormat;
+        BugFormat = current.BugFormat;
+        FixedTaskLabel = current.FixedTaskLabel;
+        NoteRowLabel = current.Excel.NoteRowLabel;
         ExcelFolder = current.Excel.Folder;
         FileNamePattern = current.Excel.FileNamePattern;
         TemplateFilePath = current.Excel.TemplateFilePath;
@@ -129,6 +155,10 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
         {
             Template = Template,
             TicketSentenceTemplate = TicketSentenceTemplate,
+            ResearchSentenceTemplate = ResearchSentenceTemplate,
+            TicketFormat = TicketFormat.Trim(),
+            BugFormat = BugFormat.Trim(),
+            FixedTaskLabel = FixedTaskLabel.Trim(),
             Sheet = current.Sheet with
             {
                 SpreadsheetUrl = SpreadsheetUrl.Trim(),
@@ -144,6 +174,7 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
                 FileNamePattern = FileNamePattern.Trim(),
                 TemplateFilePath = TemplateFilePath.Trim(),
                 DefaultProjectName = DefaultProjectName.Trim(),
+                NoteRowLabel = NoteRowLabel.Trim(),
             },
         };
 
@@ -197,6 +228,14 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
 
     partial void OnTicketSentenceTemplateChanged(string value) => UpdatePreview();
 
+    partial void OnResearchSentenceTemplateChanged(string value) => UpdatePreview();
+
+    partial void OnTicketFormatChanged(string value) => UpdatePreview();
+
+    partial void OnBugFormatChanged(string value) => UpdatePreview();
+
+    partial void OnFixedTaskLabelChanged(string value) => UpdatePreview();
+
     // 🟡 Intent: An unparsable number becomes 0, so the validator reports the usual HeaderRow error.
     private static int ParseHeaderRow(string text) =>
         int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out var row) ? row : 0;
@@ -207,7 +246,18 @@ public sealed partial class DailyReportSettingsViewModel : ObservableObject
     {
         try
         {
-            TemplatePreview = _formatter.FormatSheetText(_sampleReport, Template, TicketSentenceTemplate);
+            var settings = new DailyReportSettings
+            {
+                Template = Template,
+                TicketSentenceTemplate = TicketSentenceTemplate,
+                ResearchSentenceTemplate = ResearchSentenceTemplate,
+                TicketFormat = TicketFormat,
+                BugFormat = BugFormat,
+            };
+            ReportEntry[] entries = string.IsNullOrWhiteSpace(FixedTaskLabel)
+                ? _sampleEntries
+                : [new(FixedTaskLabel.Trim(), 2m, IsFixed: true), .. _sampleEntries];
+            TemplatePreview = _formatter.FormatSheetText(new DailyReportData(new DateOnly(2026, 1, 5), entries), settings);
         }
         catch (ArgumentException)
         {

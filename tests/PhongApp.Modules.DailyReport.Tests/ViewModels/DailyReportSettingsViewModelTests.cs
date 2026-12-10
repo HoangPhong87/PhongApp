@@ -55,7 +55,54 @@ public sealed class DailyReportSettingsViewModelTests
         Assert.Equal("作業報告書_{yyyyMM}.xlsx", _vm.FileNamePattern);
         Assert.Equal(@"X:\Reports\template.xlsx", _vm.TemplateFilePath);
         Assert.Equal("{Tên dự án}", _vm.DefaultProjectName);
+        Assert.Equal(DailyReportSettings.DefaultResearchSentenceTemplate, _vm.ResearchSentenceTemplate);
+        Assert.Equal("＃{value}", _vm.TicketFormat);
+        Assert.Equal("バーグ＃{value}", _vm.BugFormat);
+        Assert.Equal("", _vm.FixedTaskLabel);
+        Assert.Equal("Note", _vm.NoteRowLabel);
         Assert.Empty(_vm.Errors);
+    }
+
+    [Fact]
+    public void Save_NewReportFields_StoredTrimmed()
+    {
+        _vm.LoadCommand.Execute(null);
+        _vm.FixedTaskLabel = " {Việc cố định} ";
+        _vm.ResearchSentenceTemplate = "{ticket} 調査";
+        _vm.TicketFormat = " #{value} ";
+        _vm.BugFormat = "Bug {value}";
+        _vm.NoteRowLabel = " Ghi chú ";
+
+        _vm.SaveCommand.Execute(null);
+
+        _settings.Received(1).Save(Arg.Is<DailyReportSettings>(s =>
+            s.FixedTaskLabel == "{Việc cố định}"
+            && s.ResearchSentenceTemplate == "{ticket} 調査"
+            && s.TicketFormat == "#{value}"
+            && s.BugFormat == "Bug {value}"
+            && s.Excel.NoteRowLabel == "Ghi chú"));
+    }
+
+    [Fact]
+    public void FixedTaskLabel_Set_PreviewStartsWithFixedLine()
+    {
+        _vm.LoadCommand.Execute(null);
+
+        _vm.FixedTaskLabel = "{Việc cố định}";
+
+        Assert.Contains("・当日の実績:\n　　　　{Việc cố định} を対応します。\n", _vm.TemplatePreview, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Save_BugFormatWithoutValue_ErrorAndNotSaved()
+    {
+        _vm.LoadCommand.Execute(null);
+        _vm.BugFormat = "Bug";
+
+        _vm.SaveCommand.Execute(null);
+
+        Assert.Equal("BugFormat", Assert.Single(_vm.Errors).Field);
+        _settings.DidNotReceiveWithAnyArgs().Save(default!);
     }
 
     [Fact]
@@ -63,8 +110,8 @@ public sealed class DailyReportSettingsViewModelTests
     {
         _vm.LoadCommand.Execute(null);
 
-        Assert.Contains("#100001 を対応します。", _vm.TemplatePreview, StringComparison.Ordinal);
-        Assert.Contains("#100002 を対応します。", _vm.TemplatePreview, StringComparison.Ordinal);
+        Assert.Contains("＃100001, バーグ＃100002 を対応します。", _vm.TemplatePreview, StringComparison.Ordinal);
+        Assert.Contains("＃100003 を調査します。", _vm.TemplatePreview, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -131,8 +178,7 @@ public sealed class DailyReportSettingsViewModelTests
 
         _vm.TicketSentenceTemplate = "{ticket} 対応済み";
 
-        Assert.Contains("#100001 対応済み", _vm.TemplatePreview, StringComparison.Ordinal);
-        Assert.Contains("#100002 対応済み", _vm.TemplatePreview, StringComparison.Ordinal);
+        Assert.Contains("＃100001, バーグ＃100002 対応済み", _vm.TemplatePreview, StringComparison.Ordinal);
     }
 
     [Theory]

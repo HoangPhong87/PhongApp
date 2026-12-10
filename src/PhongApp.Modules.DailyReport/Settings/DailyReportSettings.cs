@@ -10,6 +10,8 @@ public sealed record DailyReportSettings
 
     public const string DefaultTicketSentenceTemplate = "{ticket} を対応します。";
 
+    public const string DefaultResearchSentenceTemplate = "{ticket} を調査します。";
+
     /// <summary>Edited in the general "Cài đặt" tab through IReportTimeSetting.</summary>
     public TimeOnly ReminderTime { get; init; } = new(17, 30);
 
@@ -18,8 +20,20 @@ public sealed record DailyReportSettings
     /// <summary>Report text template; must contain {tickets}.</summary>
     public string Template { get; init; } = DefaultTemplate;
 
-    /// <summary>Sentence per ticket; must contain {ticket}.</summary>
+    /// <summary>Line for the Task items (name kept for settings.json compatibility); {ticket} = the joined items.</summary>
     public string TicketSentenceTemplate { get; init; } = DefaultTicketSentenceTemplate;
+
+    /// <summary>Line for the 調査 items; {ticket} = the joined items.</summary>
+    public string ResearchSentenceTemplate { get; init; } = DefaultResearchSentenceTemplate;
+
+    /// <summary>How a ticket number is written on the Sheet; {value} = the number.</summary>
+    public string TicketFormat { get; init; } = "＃{value}";
+
+    /// <summary>How a bug number is written on the Sheet; {value} = the number.</summary>
+    public string BugFormat { get; init; } = "バーグ＃{value}";
+
+    /// <summary>Label of the fixed first work row (hours only, written verbatim); empty = no fixed row.</summary>
+    public string FixedTaskLabel { get; init; } = "";
 
     public ExcelSettings Excel { get; init; } = new();
 }

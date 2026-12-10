@@ -22,6 +22,13 @@ public sealed class ReportPopupSubmitTests
     private readonly IUserNotifier _notifier = Substitute.For<IUserNotifier>();
     private readonly ReportPopupViewModel _vm;
 
+    private static IRecentTicketsStore Recent()
+    {
+        var recent = Substitute.For<IRecentTicketsStore>();
+        recent.Load().Returns([]);
+        return recent;
+    }
+
     public ReportPopupSubmitTests()
     {
         _settings.Load().Returns(new DailyReportSettings());
@@ -30,6 +37,7 @@ public sealed class ReportPopupSubmitTests
             _settings,
             _submitter,
             _drafts,
+            Recent(),
             _clipboard,
             _notifier,
             NullLogger<ReportPopupViewModel>.Instance);

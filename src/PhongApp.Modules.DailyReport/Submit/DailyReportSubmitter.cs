@@ -35,6 +35,11 @@ public sealed partial class DailyReportSubmitter(
             return Finish(Result(SubmitOutcome.PrecheckFailed, TargetStatus.NotAttempted, TargetStatus.NotAttempted, [templateIssue], texts.Clipboard, SubmitTargets.Both), report);
         }
 
+        if (texts.Sheet.Length == 0)
+        {
+            return await SubmitExcelOnlyNeededAsync(report, s, texts.Clipboard, ct);
+        }
+
         var excelPrecheck = Task.Run(() => PrecheckExcel(report, s.Excel), ct);
         var sheetPrecheck = PrecheckSheetAsync(report.Date, s.Sheet, ct);
         await Task.WhenAll(excelPrecheck, sheetPrecheck);
@@ -81,6 +86,11 @@ public sealed partial class DailyReportSubmitter(
             return Finish(Partial([templateIssue], texts.Clipboard, previous.Excel), report);
         }
 
+        if (texts.Sheet.Length == 0)
+        {
+            return Finish(Result(SubmitOutcome.Success, previous.Excel, TargetStatus.Skipped, [], texts.Clipboard, SubmitTargets.None), report);
+        }
+
         var (target, issues) = await PrecheckSheetAsync(report.Date, s.Sheet, ct);
         if (target is null || issues.Count > 0)
         {
@@ -113,6 +123,22 @@ public sealed partial class DailyReportSubmitter(
             : Result(SubmitOutcome.WriteFailed, TargetStatus.Failed, TargetStatus.NotAttempted, excelWrite.Issues, texts.Clipboard, SubmitTargets.Both), report);
     }
 
+    // 🔵 Intent: Leave only (old app): no work line, so the Sheet is skipped quietly; only the Excel Note is written,
+    //    and a written Excel is a full success (today's reminder is suppressed).
+    private async Task<SubmitResult> SubmitExcelOnlyNeededAsync(DailyReportData report, DailyReportSettings s, string clipboard, CancellationToken ct)
+    {
+        var (plan, issues) = await Task.Run(() => PrecheckExcel(report, s.Excel), ct);
+        if (plan is null || issues.Count > 0)
+        {
+            return Finish(Result(SubmitOutcome.PrecheckFailed, TargetStatus.NotAttempted, TargetStatus.Skipped, issues, clipboard, SubmitTargets.Excel), report);
+        }
+
+        var excelWrite = await Task.Run(() => WriteExcel(plan, s.Excel), CancellationToken.None);
+        return Finish(excelWrite.Success
+            ? Result(SubmitOutcome.Success, TargetStatus.Written, TargetStatus.Skipped, [], clipboard, SubmitTargets.None)
+            : Result(SubmitOutcome.WriteFailed, TargetStatus.Failed, TargetStatus.Skipped, excelWrite.Issues, clipboard, SubmitTargets.Excel), report);
+    }
+
     // 🟡 Intent: The validator should prevent a template without placeholders; if one slips through, nothing is
     //    written and the clipboard still holds the ticket/hours lines.
     private bool TryFormat(DailyReportData report, DailyReportSettings s, out (string Sheet, string Clipboard) texts, out PrecheckIssue issue)
@@ -120,7 +146,7 @@ public sealed partial class DailyReportSubmitter(
         issue = null!;
         try
         {
-            var sheetText = formatter.FormatSheetText(report, s.Template, s.TicketSentenceTemplate);
+            var sheetText = formatter.FormatSheetText(report, s);
             texts = (sheetText, formatter.FormatClipboardText(report, sheetText));
             return true;
         }

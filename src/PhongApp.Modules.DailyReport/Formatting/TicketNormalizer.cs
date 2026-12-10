@@ -12,10 +12,21 @@ public static class TicketNormalizer
         return raw.Trim().Replace('＃', '#');
     }
 
-    // 🔵 Intent: Match key (task 010): Trim → NFKC (full-width digits/hash → half-width) → upper-case invariant.
+    // 🔵 Intent: Match key: NFKC (full-width digits/hash → half-width), then every whitespace and '#' removed, upper-case
+    //    invariant — like the old app, "Refactor + free test" matches "Refactor +free test" and "277895" matches "#277895".
     public static string ToMatchKey(string raw)
     {
         ArgumentNullException.ThrowIfNull(raw);
-        return raw.Trim().Normalize(NormalizationForm.FormKC).ToUpperInvariant();
+        var normalized = raw.Normalize(NormalizationForm.FormKC);
+        var key = new StringBuilder(normalized.Length);
+        foreach (var c in normalized)
+        {
+            if (!char.IsWhiteSpace(c) && c != '#')
+            {
+                key.Append(char.ToUpperInvariant(c));
+            }
+        }
+
+        return key.ToString();
     }
 }

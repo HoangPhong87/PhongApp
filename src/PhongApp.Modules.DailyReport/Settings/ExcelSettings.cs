@@ -31,4 +31,7 @@ public sealed record ExcelSettings
     public string FirstDayColumn { get; init; } = "C";
 
     public string TotalRowLabel { get; init; } = "Tổng thời gian";
+
+    /// <summary>Label of the Note row below the total row; leave notes (AM休, 休み…) go there.</summary>
+    public string NoteRowLabel { get; init; } = "Note";
 }

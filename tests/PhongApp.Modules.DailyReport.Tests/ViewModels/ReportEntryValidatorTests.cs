@@ -1,3 +1,4 @@
+using PhongApp.Modules.DailyReport.Models;
 using PhongApp.Modules.DailyReport.ViewModels;
 
 namespace PhongApp.Modules.DailyReport.Tests.ViewModels;
@@ -56,14 +57,23 @@ public sealed class ReportEntryValidatorTests
     [Fact]
     public void Validate_HoursNotNumber_Error()
     {
-        var result = ReportEntryValidator.Validate([new("#1", "abc"), new("#2", "")]);
+        var result = ReportEntryValidator.Validate([new("#1", "abc")]);
 
         Assert.Equal("Số giờ không hợp lệ", result.RowErrors[0].HoursError);
-        Assert.Equal("Hãy nhập số giờ", result.RowErrors[1].HoursError);
     }
 
     [Fact]
-    public void Validate_EmptyTicket_Error()
+    public void Validate_TicketWithoutHours_RowSkippedWithoutError()
+    {
+        var result = ReportEntryValidator.Validate([new("#1", "4"), new("#2", " ")]);
+
+        Assert.True(result.IsValid);
+        Assert.Equal(new RowError(1, null, null), result.RowErrors[1]);
+        Assert.Equal(["#1"], result.Entries.Select(e => e.Ticket));
+    }
+
+    [Fact]
+    public void Validate_HoursWithoutTicket_Error()
     {
         var result = ReportEntryValidator.Validate([new("  ", "1")]);
 
@@ -72,9 +82,20 @@ public sealed class ReportEntryValidatorTests
     }
 
     [Fact]
-    public void Validate_DuplicateByMatchKey_ErrorOnSecondRowOnly()
+    public void Validate_ActionKept()
     {
-        var result = ReportEntryValidator.Validate([new("#282511", "1"), new("＃282511", "1")]);
+        var result = ReportEntryValidator.Validate([new("#1", "1", WorkAction.Research)]);
+
+        Assert.Equal(WorkAction.Research, Assert.Single(result.Entries).Action);
+    }
+
+    [Theory]
+    [InlineData("#282511", "＃282511")]
+    [InlineData("282511", "#282511 mô tả")]
+    [InlineData("#1, #2", "1,2")]
+    public void Validate_DuplicateByExcelLabel_ErrorOnSecondRowOnly(string first, string second)
+    {
+        var result = ReportEntryValidator.Validate([new(first, "1"), new(second, "1")]);
 
         Assert.Null(result.RowErrors[0].TicketError);
         Assert.Equal("Mã ticket bị trùng", result.RowErrors[1].TicketError);
@@ -91,20 +112,83 @@ public sealed class ReportEntryValidatorTests
     }
 
     [Fact]
-    public void Validate_NoRows_FormError()
+    public void Validate_NothingEntered_InvalidWithoutVisibleError()
     {
-        var result = ReportEntryValidator.Validate([]);
+        var result = ReportEntryValidator.Validate([new("", ""), new(null!, null!)]);
 
-        Assert.Equal("Cần ít nhất 1 dòng", result.FormError);
+        Assert.All(result.RowErrors, e => Assert.Equal((null, null), (e.TicketError, e.HoursError)));
+        Assert.Null(result.FormError);
         Assert.False(result.IsValid);
     }
 
     [Fact]
-    public void Validate_NullTicketOrHours_TreatedAsEmpty()
+    public void Validate_FixedRowWithHours_FirstEntryVerbatim()
     {
-        var result = ReportEntryValidator.Validate([new(null!, null!)]);
+        var result = ReportEntryValidator.Validate(new ReportInput([new("#1", "4")], " Refactor + free test ", "2"));
 
-        Assert.NotNull(result.RowErrors[0].TicketError);
-        Assert.NotNull(result.RowErrors[0].HoursError);
+        Assert.True(result.IsValid);
+        Assert.Collection(
+            result.Entries,
+            e => Assert.Equal(("Refactor + free test", 2m, true), (e.Ticket, e.Hours, e.IsFixed)),
+            e => Assert.Equal(("#1", 4m, false), (e.Ticket, e.Hours, e.IsFixed)));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    public void Validate_FixedRowWithoutHours_Omitted(string hours)
+    {
+        var result = ReportEntryValidator.Validate(new ReportInput([new("#1", "4")], "Refactor", hours));
+
+        Assert.True(result.IsValid);
+        Assert.Equal(["#1"], result.Entries.Select(e => e.Ticket));
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("-1")]
+    [InlineData("25")]
+    public void Validate_FixedHoursInvalid_FixedError(string hours)
+    {
+        var result = ReportEntryValidator.Validate(new ReportInput([new("#1", "4")], "Refactor", hours));
+
+        Assert.NotNull(result.FixedHoursError);
+        Assert.False(result.IsValid);
+    }
+
+    [Fact]
+    public void Validate_FixedCountsInTotalAndDuplicates()
+    {
+        var total = ReportEntryValidator.Validate(new ReportInput([new("#1", "20")], "Refactor", "5"));
+        var duplicate = ReportEntryValidator.Validate(new ReportInput([new("Refactor", "1")], "Refactor", "5"));
+
+        Assert.Equal("Tổng giờ vượt quá 24", total.FormError);
+        Assert.Equal("Mã ticket bị trùng", duplicate.RowErrors[0].TicketError);
+    }
+
+    [Theory]
+    [InlineData(LeaveKind.Am, "", "AM休")]
+    [InlineData(LeaveKind.Hours, "", "休み")]
+    [InlineData(LeaveKind.Hours, "2", "2時間休み")]
+    [InlineData(LeaveKind.Errand, "9", "用事")]
+    public void Validate_LeaveOnly_ValidWithNote(LeaveKind leave, string hours, string note)
+    {
+        var result = ReportEntryValidator.Validate(new ReportInput([new("", "")], Leave: leave, LeaveHoursText: hours));
+
+        Assert.True(result.IsValid);
+        Assert.Empty(result.Entries);
+        Assert.Equal(note, result.LeaveNote);
+    }
+
+    [Theory]
+    [InlineData("abc")]
+    [InlineData("0")]
+    [InlineData("25")]
+    public void Validate_LeaveHoursInvalid_LeaveError(string hours)
+    {
+        var result = ReportEntryValidator.Validate(new ReportInput([new("#1", "4")], Leave: LeaveKind.Hours, LeaveHoursText: hours));
+
+        Assert.NotNull(result.LeaveHoursError);
+        Assert.False(result.IsValid);
     }
 }

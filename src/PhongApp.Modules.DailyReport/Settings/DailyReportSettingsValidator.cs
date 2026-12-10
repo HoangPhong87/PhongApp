@@ -26,6 +26,21 @@ public static partial class DailyReportSettingsValidator
             errors.Add(new("TicketSentenceTemplate", "Mẫu câu cho ticket phải chứa {ticket}"));
         }
 
+        if (!Contains(settings.ResearchSentenceTemplate, "{ticket}"))
+        {
+            errors.Add(new("ResearchSentenceTemplate", "Mẫu câu 調査 phải chứa {ticket}"));
+        }
+
+        if (!Contains(settings.TicketFormat, "{value}"))
+        {
+            errors.Add(new("TicketFormat", "Định dạng ticket phải chứa {value}"));
+        }
+
+        if (!Contains(settings.BugFormat, "{value}"))
+        {
+            errors.Add(new("BugFormat", "Định dạng bug phải chứa {value}"));
+        }
+
         ValidateSheet(settings.Sheet, errors);
         ValidateExcel(settings.Excel, errors);
         return errors;
@@ -91,6 +106,11 @@ public static partial class DailyReportSettingsValidator
         if (string.IsNullOrWhiteSpace(excel.TotalRowLabel))
         {
             errors.Add(new("TotalRowLabel", "Hãy nhập nhãn của dòng tổng"));
+        }
+
+        if (string.IsNullOrWhiteSpace(excel.NoteRowLabel))
+        {
+            errors.Add(new("NoteRowLabel", "Hãy nhập nhãn của dòng Note"));
         }
     }
 

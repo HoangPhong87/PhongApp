@@ -10,7 +10,8 @@ namespace PhongApp.Modules.DailyReport.Excel;
 /// <summary>Reads the structure of an opened timesheet workbook (PRD §5.2 steps 4–6). No file I/O.</summary>
 public static class TimesheetLayoutReader
 {
-    // 🔵 Intent: Find the worksheet, the total row (label in the project or task column) and the ticket rows above it.
+    // 🔵 Intent: Find the worksheet, the total row (label in the project or task column), the ticket rows above it and
+    //    the Note row below it (optional: only needed when a leave is reported).
     //    Structural problems are returned as PrecheckIssue (expected business errors), never thrown.
     public static TimesheetLayoutResult Read(IXLWorkbook workbook, ExcelSettings settings)
     {
@@ -28,7 +29,7 @@ public static class TimesheetLayoutReader
         var firstDayColumn = A1Notation.ColumnIndex(settings.FirstDayColumn.Trim());
         var label = Normalize(settings.TotalRowLabel);
 
-        var totalRow = FindTotalRow(sheet, settings.TaskStartRow, label, projectColumn, taskColumn);
+        var totalRow = FindLabelRow(sheet, settings.TaskStartRow, label, projectColumn, taskColumn);
         if (totalRow is null)
         {
             return Fail(
@@ -46,12 +47,15 @@ public static class TimesheetLayoutReader
             }
         }
 
-        var layout = new TimesheetLayout(sheet.Name, settings.TaskStartRow, totalRow.Value, firstDayColumn, rows);
+        var noteLabel = Normalize(settings.NoteRowLabel ?? "");
+        var noteRow = noteLabel.Length == 0 ? null : FindLabelRow(sheet, totalRow.Value + 1, noteLabel, projectColumn, taskColumn);
+        var layout = new TimesheetLayout(sheet.Name, settings.TaskStartRow, totalRow.Value, firstDayColumn, rows, noteRow);
         return new TimesheetLayoutResult(layout, null);
     }
 
-    // 🟡 Intent: Compare trimmed, NFC-normalised text so a label typed with decomposed Vietnamese diacritics still matches.
-    private static int? FindTotalRow(IXLWorksheet sheet, int startRow, string label, int projectColumn, int taskColumn)
+    // 🟡 Intent: First row from startRow whose project or task cell is the label (total row, then the Note row below it).
+    //    Compare trimmed, NFC-normalised text so a label typed with decomposed Vietnamese diacritics still matches.
+    private static int? FindLabelRow(IXLWorksheet sheet, int startRow, string label, int projectColumn, int taskColumn)
     {
         var lastRow = sheet.LastRowUsed()?.RowNumber() ?? 0;
         for (var row = startRow; row <= lastRow; row++)

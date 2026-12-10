@@ -40,7 +40,7 @@ public sealed class DailyReportSubmitterTests
         _accessor.Load().Returns(_settings);
         _clock.Now.Returns(new DateTime(2026, 12, 3, 17, 35, 0));
         _state.Current.Returns(new AppState { LastReminderShownDate = new DateOnly(2026, 12, 2) });
-        _sheetText = new ReportFormatter().FormatSheetText(_report, _settings.Template, _settings.TicketSentenceTemplate);
+        _sheetText = new ReportFormatter().FormatSheetText(_report, _settings);
         ExcelPrecheckOk();
         SheetPrecheckOk();
         _excel.Write(_plan, _settings.Excel).Returns(new ExcelWriteResult(true, @"X:\backup.xlsx", []));
@@ -104,6 +104,38 @@ public sealed class DailyReportSubmitterTests
         Assert.Equal((TargetStatus.Written, TargetStatus.Written), (result.Excel, result.Sheet));
         Assert.Equal(SubmitTargets.None, result.RemainingTargets);
         Assert.Empty(result.Issues);
+    }
+
+    [Fact]
+    public async Task SubmitAsync_LeaveOnly_SheetSkippedAndSuccess()
+    {
+        var leave = new DailyReportData(_today, [], "休み");
+        _excel.Precheck(leave, _settings.Excel).Returns(new ExcelPrecheckResult(_plan, []));
+
+        var result = await _submitter.SubmitAsync(leave, Ct);
+
+        _excel.Received(1).Write(_plan, _settings.Excel);
+        await _sheet.DidNotReceiveWithAnyArgs().PrecheckAsync(default, default!, Ct);
+        await _sheet.DidNotReceiveWithAnyArgs().WriteAsync(default!, default!, Ct);
+        Assert.Equal(SubmitOutcome.Success, result.Outcome);
+        Assert.Equal((TargetStatus.Written, TargetStatus.Skipped), (result.Excel, result.Sheet));
+        Assert.Equal(SubmitTargets.None, result.RemainingTargets);
+        Assert.Equal("Note: 休み", result.ClipboardText);
+        _state.Received(1).Save(Arg.Is<AppState>(s => s.LastReminderShownDate == _today));
+    }
+
+    [Fact]
+    public async Task SubmitAsync_LeaveOnlyExcelIssue_SheetNotChecked()
+    {
+        var leave = new DailyReportData(_today, [], "休み");
+        _excel.Precheck(leave, _settings.Excel).Returns(new ExcelPrecheckResult(null, [_excelIssue]));
+
+        var result = await _submitter.SubmitAsync(leave, Ct);
+
+        await _sheet.DidNotReceiveWithAnyArgs().PrecheckAsync(default, default!, Ct);
+        Assert.Equal(SubmitOutcome.PrecheckFailed, result.Outcome);
+        Assert.Equal(SubmitTargets.Excel, result.RemainingTargets);
+        Assert.Equal([_excelIssue], result.Issues);
     }
 
     [Fact]

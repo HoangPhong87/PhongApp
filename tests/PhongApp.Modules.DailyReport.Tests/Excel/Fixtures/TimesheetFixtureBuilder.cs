@@ -4,17 +4,19 @@ namespace PhongApp.Modules.DailyReport.Tests.Excel.Fixtures;
 
 /// <summary>
 /// Builds an anonymized monthly timesheet with the layout of the real template (research.md, decision Q3):
-/// year/month in A3/B3, dates in row 7, task rows 9–17, total row 18 ("Tổng thời gian"), days in C..AG.
+/// year/month in A3/B3, dates in row 7, task rows 9–17, total row 18 ("Tổng thời gian"), Note row 19, days in C..AG.
 /// </summary>
 public sealed class TimesheetFixtureBuilder
 {
     public const string DefaultWorksheetName = "Báo cáo công việc";
     public const string TotalLabel = "Tổng thời gian";
     public const int TotalRow = 18;
+    public const int NoteRow = 19;
     public const string FirstDayColumn = "C";
     public const string LastDayColumn = "AG";
 
     private readonly Dictionary<string, decimal> _hours = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _texts = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<int, string> _tickets = new()
     {
         [10] = "#289126",
@@ -27,12 +29,25 @@ public sealed class TimesheetFixtureBuilder
     private string _worksheetName = DefaultWorksheetName;
     private string _totalLabelColumn = "B";
     private bool _withTotalRow = true;
+    private bool _withNoteRow = true;
     private int _year = 2026;
     private int _month = 11;
 
     public TimesheetFixtureBuilder WithHours(string cellAddress, decimal hours)
     {
         _hours[cellAddress] = hours;
+        return this;
+    }
+
+    public TimesheetFixtureBuilder WithText(string cellAddress, string text)
+    {
+        _texts[cellAddress] = text;
+        return this;
+    }
+
+    public TimesheetFixtureBuilder WithoutNoteRow()
+    {
+        _withNoteRow = false;
         return this;
     }
 
@@ -110,11 +125,19 @@ public sealed class TimesheetFixtureBuilder
             }
         }
 
-        ws.Cell("B19").Value = "Note";
+        if (_withNoteRow)
+        {
+            ws.Cell(NoteRow, 2).Value = "Note";
+        }
 
         foreach (var (address, hours) in _hours)
         {
             ws.Cell(address).Value = (double)hours / 24.0;
+        }
+
+        foreach (var (address, text) in _texts)
+        {
+            ws.Cell(address).Value = text;
         }
 
         return workbook;

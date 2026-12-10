@@ -75,10 +75,32 @@
                                      VerticalContentAlignment="Top" Background="#FFF7F7F7" />
                         </StackPanel>
                     </Grid>
-                    <DockPanel>
-                        <TextBlock Text="Mẫu câu cho mỗi ticket (phải chứa {ticket})" Style="{StaticResource Label}" />
-                        <TextBox Text="{Binding TicketSentenceTemplate, UpdateSourceTrigger=PropertyChanged}" />
-                    </DockPanel>
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Dòng cố định đầu tiên" Style="{StaticResource Label}"
+                                   ToolTip="Ví dụ một việc làm hằng ngày; popup chỉ hỏi số giờ. Để trống nếu không dùng." />
+                        <TextBox Grid.Column="1" Text="{Binding FixedTaskLabel, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Text="Mẫu câu Task (phải chứa {ticket})" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding TicketSentenceTemplate, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Text="Mẫu câu 調査 (phải chứa {ticket})" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding ResearchSentenceTemplate, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="3" Text="Cách viết ticket (phải chứa {value})" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Width="200" HorizontalAlignment="Left"
+                                 Text="{Binding TicketFormat, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="4" Text="Cách viết bug (phải chứa {value})" Style="{StaticResource Label}" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Width="200" HorizontalAlignment="Left"
+                                 Text="{Binding BugFormat, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
                 </StackPanel>
             </GroupBox>
 
@@ -90,6 +112,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
@@ -106,6 +129,10 @@
                     <TextBlock Grid.Row="3" Text="Tên dự án" Style="{StaticResource Label}" />
                     <TextBox Grid.Row="3" Grid.Column="1" Width="240" HorizontalAlignment="Left"
                              Text="{Binding DefaultProjectName, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Row="4" Text="Nhãn dòng Note" Style="{StaticResource Label}"
+                               ToolTip="Dòng dưới dòng Tổng; ngày nghỉ (AM休, 休み…) được ghi vào đây" />
+                    <TextBox Grid.Row="4" Grid.Column="1" Width="240" HorizontalAlignment="Left"
+                             Text="{Binding NoteRowLabel, UpdateSourceTrigger=PropertyChanged}" />
                 </Grid>
             </GroupBox>
 

@@ -17,6 +17,9 @@ public sealed class TicketNormalizerTests
     [InlineData("security", "SECURITY")]
     [InlineData("＃２８２５１１", "#282511")]
     [InlineData(" #282511　", "#282511")]
+    [InlineData("282511", "#282511")]
+    [InlineData("Refactor + free test", "Refactor +free test")]
+    [InlineData("#1, #2", "#1,#2")]
     public void ToMatchKey_EquivalentForms_AreEqual(string a, string b) =>
         Assert.Equal(TicketNormalizer.ToMatchKey(a), TicketNormalizer.ToMatchKey(b));
 

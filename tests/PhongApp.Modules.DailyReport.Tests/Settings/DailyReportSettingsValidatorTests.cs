@@ -51,6 +51,31 @@ public sealed class DailyReportSettingsValidatorTests
             Assert.Single(DailyReportSettingsValidator.Validate(new DailyReportSettings { TicketSentenceTemplate = "を対応します。" })).Field);
 
     [Theory]
+    [MemberData(nameof(InvalidTextSettings))]
+    public void Validate_InvalidTextField_ErrorOnField(DailyReportSettings settings, string field) =>
+        Assert.Equal(field, Assert.Single(DailyReportSettingsValidator.Validate(settings)).Field);
+
+    public static TheoryData<DailyReportSettings, string> InvalidTextSettings() => new()
+    {
+        { new DailyReportSettings { ResearchSentenceTemplate = "を調査します。" }, "ResearchSentenceTemplate" },
+        { new DailyReportSettings { TicketFormat = "＃" }, "TicketFormat" },
+        { new DailyReportSettings { BugFormat = "" }, "BugFormat" },
+    };
+
+    [Fact]
+    public void Defaults_MatchOldReportStyle()
+    {
+        var settings = new DailyReportSettings();
+
+        Assert.Equal("{ticket} を対応します。", settings.TicketSentenceTemplate);
+        Assert.Equal("{ticket} を調査します。", settings.ResearchSentenceTemplate);
+        Assert.Equal("＃{value}", settings.TicketFormat);
+        Assert.Equal("バーグ＃{value}", settings.BugFormat);
+        Assert.Equal("", settings.FixedTaskLabel);
+        Assert.Equal("Note", settings.Excel.NoteRowLabel);
+    }
+
+    [Theory]
     [MemberData(nameof(InvalidSheetSettings))]
     public void Validate_InvalidSheetField_ErrorOnField(SheetSettings sheet, string field) =>
         Assert.Equal(field, Assert.Single(DailyReportSettingsValidator.Validate(new DailyReportSettings { Sheet = sheet })).Field);
@@ -82,6 +107,7 @@ public sealed class DailyReportSettingsValidatorTests
         { new ExcelSettings { ProjectColumn = "" }, "ProjectColumn" },
         { new ExcelSettings { FirstDayColumn = "?" }, "FirstDayColumn" },
         { new ExcelSettings { TotalRowLabel = " " }, "TotalRowLabel" },
+        { new ExcelSettings { NoteRowLabel = "" }, "NoteRowLabel" },
     };
 
     [Fact]

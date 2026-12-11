@@ -123,7 +123,6 @@ public sealed class DailyReportModuleTests
         services.AddSingleton(Substitute.For<IAppPaths>());
         services.AddSingleton(Substitute.For<IWorkdayCalendar>());
         services.AddSingleton(Substitute.For<IPowerEvents>());
-        services.AddSingleton(Substitute.For<ISecretProtector>());
         services.AddSingleton(Substitute.For<IClipboard>());
         services.AddSingleton(Substitute.For<IUserNotifier>());
         services.AddSingleton(Substitute.For<IFileDialogService>());

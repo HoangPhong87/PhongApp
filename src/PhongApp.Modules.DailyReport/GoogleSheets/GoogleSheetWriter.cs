@@ -5,11 +5,11 @@ using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
-/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetsApiClient"/>; API errors become Sheet issues.</summary>
+/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetsApiClient"/>; access errors become Sheet issues.</summary>
 public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
 {
-    // 🔵 Intent: PRD §5.3 call order — tab titles, then header row + name column in one batchGet, then the
-    //    target cell. Settings problems are caught before any API call; date and name issues are reported together.
+    // 🔵 Intent: PRD §5.3 call order — tab titles, then header row + name column in one read, then the
+    //    target cell. Settings problems are caught before any Sheet access; date and name issues are reported together.
     public async Task<SheetPrecheckResult> PrecheckAsync(DateOnly day, SheetSettings settings, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(settings);
@@ -58,7 +58,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
     }
 
     // 🔵 Intent: PRD F7 "never overwrite" — the cell is read again right before writing (someone may have typed
-    //    in the meantime); RAW keeps the multi-line Japanese text verbatim.
+    //    in the meantime); the multi-line Japanese text is written verbatim.
     public async Task<SheetWriteResult> WriteAsync(SheetTarget target, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -167,7 +167,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
     [LoggerMessage(Level = LogLevel.Information, Message = "Google Sheet issue {Code} at {CellAddress}")]
     private static partial void LogIssue(ILogger logger, PrecheckIssueCode code, string? cellAddress);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Google Sheets API error {Kind}")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Google Sheet access error {Kind}")]
     private static partial void LogApiError(ILogger logger, SheetsApiErrorKind kind, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Google Sheet cell {CellAddress} written")]

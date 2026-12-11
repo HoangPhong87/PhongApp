@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+          global-json-file: global.json
+
+      - name: Format check
+        run: dotnet format PhongApp.slnx --verify-no-changes
+
+      - name: Build (Basic)
+        run: dotnet build PhongApp.slnx -c Release -p:Edition=Basic
+
+      - name: Build (Personal)
+        run: dotnet build PhongApp.slnx -c Release -p:Edition=Personal --no-incremental
+
+      - name: Test
+        run: dotnet test PhongApp.slnx -c Release --no-build

@@ -54,7 +54,7 @@ public sealed class DailyReportModuleTests
         Assert.IsType<ExcelFileLocator>(provider.GetRequiredService<IExcelFileLocator>());
         Assert.IsType<ExcelBackupService>(provider.GetRequiredService<IExcelBackupService>());
         Assert.IsType<ExcelTimesheetWriter>(provider.GetRequiredService<IExcelTimesheetWriter>());
-        Assert.IsType<PublicSheetClient>(provider.GetRequiredService<ISheetsApiClient>());
+        Assert.IsType<PublicSheetClient>(provider.GetRequiredService<ISheetClient>());
         Assert.IsType<GoogleSheetWriter>(provider.GetRequiredService<IGoogleSheetWriter>());
         Assert.IsType<DailyReportSubmitter>(provider.GetRequiredService<IDailyReportSubmitter>());
         Assert.NotNull(provider.GetRequiredService<ReportPopupViewModel>());

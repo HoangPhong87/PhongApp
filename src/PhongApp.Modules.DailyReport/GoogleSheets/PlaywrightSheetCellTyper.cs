@@ -16,7 +16,7 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
 
     // 🔵 Intent: Playwright spike — Name Box selects the cell, Enter opens the in-cell editor, Alt+Enter is a line
     //    break inside the cell, Enter commits. hl=en keeps the UI texts used below stable.
-    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Browser automation failures become SheetsApiException so the submit flow reports them instead of crashing.")]
+    [SuppressMessage("Design", "CA1031:Do not catch general exception types", Justification = "Browser automation failures become SheetAccessException so the submit flow reports them instead of crashing.")]
     public async Task<bool> TypeIntoEmptyCellAsync(string spreadsheetId, string gid, string cellA1, string text, CancellationToken ct)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(spreadsheetId);
@@ -40,7 +40,7 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
             ct.ThrowIfCancellationRequested();
             if (!string.Equals(new Uri(page.Url).Host, "docs.google.com", StringComparison.OrdinalIgnoreCase))
             {
-                throw new SheetsApiException(SheetsApiErrorKind.Forbidden, "Redirected away from the sheet (not shared publicly).");
+                throw new SheetAccessException(SheetErrorKind.Forbidden, "Redirected away from the sheet (not shared publicly).");
             }
 
             var nameBox = page.Locator("#t-name-box");
@@ -63,7 +63,7 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
             }
             catch (TimeoutException ex)
             {
-                throw new SheetsApiException(SheetsApiErrorKind.Forbidden, "The cell editor did not open: the sheet is view-only for anonymous users.", ex);
+                throw new SheetAccessException(SheetErrorKind.Forbidden, "The cell editor did not open: the sheet is view-only for anonymous users.", ex);
             }
 
             var lines = text.Split('\n');
@@ -89,17 +89,17 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
         {
             throw;
         }
-        catch (SheetsApiException)
+        catch (SheetAccessException)
         {
             throw;
         }
         catch (TimeoutException ex)
         {
-            throw new SheetsApiException(SheetsApiErrorKind.Network, "Google Sheets did not load or respond in time.", ex);
+            throw new SheetAccessException(SheetErrorKind.Network, "Google Sheets did not load or respond in time.", ex);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            throw new SheetsApiException(SheetsApiErrorKind.Unknown, "Browser automation failed: " + ex.Message, ex);
+            throw new SheetAccessException(SheetErrorKind.Unknown, "Browser automation failed: " + ex.Message, ex);
         }
     }
 
@@ -120,7 +120,7 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
             }
         }
 
-        throw new SheetsApiException(SheetsApiErrorKind.BrowserUnavailable, "Neither Google Chrome nor Microsoft Edge could be started.", last);
+        throw new SheetAccessException(SheetErrorKind.BrowserUnavailable, "Neither Google Chrome nor Microsoft Edge could be started.", last);
     }
 
     private static async Task SelectCellAsync(IPage page, ILocator nameBox, string cellA1)
@@ -137,7 +137,7 @@ public sealed partial class PlaywrightSheetCellTyper(ILogger<PlaywrightSheetCell
             }
         }
 
-        throw new SheetsApiException(SheetsApiErrorKind.Unknown, $"Could not select cell {cellA1} in the browser.");
+        throw new SheetAccessException(SheetErrorKind.Unknown, $"Could not select cell {cellA1} in the browser.");
     }
 
     // 🟡 Intent: The header shows "Saving…" until the edit reaches Google; the caller confirms through the CSV anyway.

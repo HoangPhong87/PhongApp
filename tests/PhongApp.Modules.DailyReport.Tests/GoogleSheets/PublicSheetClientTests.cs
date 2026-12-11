@@ -29,38 +29,28 @@ public sealed class PublicSheetClientTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task GetSheetTitlesAsync_ReturnsTabTitles()
+    public async Task GetTabTitlesAsync_ReturnsTabTitles()
     {
-        var titles = await _client.GetSheetTitlesAsync(Id, Ct);
+        var titles = await _client.GetTabTitlesAsync(Id, Ct);
 
         Assert.Equal(["2026-11", "2026-12"], titles);
     }
 
     [Fact]
-    public async Task BatchGetFormattedAsync_RowAndColumnRanges_SliceTheTabOnce()
+    public async Task ReadTabAsync_KnownTab_ReturnsTheWholeGrid()
     {
-        var values = await _client.BatchGetFormattedAsync(Id, ["'2026-12'!1:1", "'2026-12'!B:B"], Ct);
+        var grid = await _client.ReadTabAsync(Id, "2026-12", Ct);
 
-        Assert.Equal([" ", "Name", "12/03", "12/04"], values[0].Rows[0]);
-        Assert.Equal(["Name", "Alice", "Bob", ""], values[1].Rows.Select(r => r[0]));
-        Assert.Equal("'2026-12'!1:1", values[0].Range);
+        Assert.Equal(Grid(), grid);
         await _reader.Received(1).ReadTabAsync(Id, Gid, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task BatchGetFormattedAsync_RowBeyondGrid_NoRows()
+    public async Task ReadTabAsync_UnknownTab_NotFound()
     {
-        var values = await _client.BatchGetFormattedAsync(Id, ["'2026-12'!40:40"], Ct);
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.ReadTabAsync(Id, "2027-01", Ct));
 
-        Assert.Empty(values[0].Rows);
-    }
-
-    [Fact]
-    public async Task BatchGetFormattedAsync_UnknownTab_NotFound()
-    {
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.BatchGetFormattedAsync(Id, ["'2027-01'!1:1"], Ct));
-
-        Assert.Equal(SheetsApiErrorKind.NotFound, ex.Kind);
+        Assert.Equal(SheetErrorKind.NotFound, ex.Kind);
     }
 
     [Theory]
@@ -83,22 +73,22 @@ public sealed class PublicSheetClientTests
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_TypesIntoTabCellThenConfirms()
+    public async Task WriteEmptyCellAsync_TypesIntoTabCellThenConfirms()
     {
         var text = "・当日の実績: A\n・課題: 無し";
         TabReturns(Grid(), Grid(d2: text));
 
-        await _client.UpdateCellRawAsync(Id, "'2026-12'!D2", text, Ct);
+        await _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", text, Ct);
 
         await _typer.Received(1).TypeIntoEmptyCellAsync(Id, Gid, "D2", text, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_CrLf_TypedAsLf()
+    public async Task WriteEmptyCellAsync_CrLf_TypedAsLf()
     {
         TabReturns(Grid(d2: "a\nb"));
 
-        await _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "a\r\nb", Ct);
+        await _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", "a\r\nb", Ct);
 
         await _typer.Received(1).TypeIntoEmptyCellAsync(Id, Gid, "D2", "a\nb", Arg.Any<CancellationToken>());
     }
@@ -110,51 +100,51 @@ public sealed class PublicSheetClientTests
     [InlineData("@me")]
     [InlineData("123")]
     [InlineData("12/04")]
-    public async Task UpdateCellRawAsync_TextSheetsWouldInterpret_TypedWithApostrophe(string text)
+    public async Task WriteEmptyCellAsync_TextSheetsWouldInterpret_TypedWithApostrophe(string text)
     {
         TabReturns(Grid(d2: text));
 
-        await _client.UpdateCellRawAsync(Id, "'2026-12'!D2", text, Ct);
+        await _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", text, Ct);
 
         await _typer.Received(1).TypeIntoEmptyCellAsync(Id, Gid, "D2", "'" + text, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_ConfirmedAfterRetries_WaitsBetweenReads()
+    public async Task WriteEmptyCellAsync_ConfirmedAfterRetries_WaitsBetweenReads()
     {
         TabReturns(Grid(), Grid(), Grid(d2: "ok"));
 
-        await _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct);
+        await _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", "ok", Ct);
 
         Assert.Equal(2, _delays.Count);
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_NeverConfirmed_Unknown()
+    public async Task WriteEmptyCellAsync_NeverConfirmed_Unknown()
     {
         TabReturns(Grid());
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", "ok", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Unknown, ex.Kind);
+        Assert.Equal(SheetErrorKind.Unknown, ex.Kind);
         Assert.Equal(PublicSheetClient.ConfirmAttempts - 1, _delays.Count);
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_CellFilledInBrowser_UnknownAndNotConfirmed()
+    public async Task WriteEmptyCellAsync_CellFilledInBrowser_UnknownAndNotConfirmed()
     {
         _typer.TypeIntoEmptyCellAsync(default!, default!, default!, default!, Ct).ReturnsForAnyArgs(false);
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.WriteEmptyCellAsync(Id, "'2026-12'!D2", "ok", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Unknown, ex.Kind);
+        Assert.Equal(SheetErrorKind.Unknown, ex.Kind);
         await _reader.DidNotReceive().ReadTabAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task UpdateCellRawAsync_InvalidRange_Throws()
+    public async Task WriteEmptyCellAsync_InvalidRange_Throws()
     {
-        await Assert.ThrowsAsync<ArgumentException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!1:1", "x", Ct));
+        await Assert.ThrowsAsync<ArgumentException>(() => _client.WriteEmptyCellAsync(Id, "'2026-12'!1:1", "x", Ct));
     }
 
     private static IReadOnlyList<IReadOnlyList<string>> Grid(string d2 = "") =>

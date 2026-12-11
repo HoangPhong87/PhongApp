@@ -34,7 +34,7 @@ public static class DailyReportServiceCollectionExtensions
         services.AddSingleton<IExcelTimesheetWriter, ExcelTimesheetWriter>();
         services.AddSingleton<IPublicSheetReader>(_ => new PublicSheetReader(new HttpClient { Timeout = TimeSpan.FromSeconds(30) }));
         services.AddSingleton<ISheetCellTyper, PlaywrightSheetCellTyper>();
-        services.AddSingleton<ISheetsApiClient, PublicSheetClient>();
+        services.AddSingleton<ISheetClient, PublicSheetClient>();
         services.AddSingleton<IGoogleSheetWriter, GoogleSheetWriter>();
         services.AddSingleton<IDailyReportSubmitter, DailyReportSubmitter>();
         return services;

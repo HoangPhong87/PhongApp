@@ -2,7 +2,7 @@ namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
 /// <summary>
 /// Reads a Google Sheet shared as "anyone with the link" without signing in. Every failure is a
-/// <see cref="SheetsApiException"/>; a sheet that is not shared publicly is <see cref="SheetsApiErrorKind.Forbidden"/>.
+/// <see cref="SheetAccessException"/>; a sheet that is not shared publicly is <see cref="SheetErrorKind.Forbidden"/>.
 /// </summary>
 public interface IPublicSheetReader
 {

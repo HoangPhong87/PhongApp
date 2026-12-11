@@ -5,10 +5,10 @@ using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
-/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetsApiClient"/>; access errors become Sheet issues.</summary>
-public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
+/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetClient"/>; access errors become Sheet issues.</summary>
+public sealed partial class GoogleSheetWriter(ISheetClient client, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
 {
-    // 🔵 Intent: PRD §5.3 call order — tab titles, then header row + name column in one read, then the
+    // 🔵 Intent: PRD §5.3 call order — tab titles, then the tab (header row + name column), then the
     //    target cell. Settings problems are caught before any Sheet access; date and name issues are reported together.
     public async Task<SheetPrecheckResult> PrecheckAsync(DateOnly day, SheetSettings settings, CancellationToken ct)
     {
@@ -23,37 +23,35 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
         var dateText = day.ToString(settings.DateHeaderFormat, CultureInfo.InvariantCulture);
         try
         {
-            var titles = await api.GetSheetTitlesAsync(spreadsheetId, ct);
+            var titles = await client.GetTabTitlesAsync(spreadsheetId, ct);
             if (!titles.Contains(tab, StringComparer.Ordinal))
             {
                 return Fail(SheetIssueMessages.TabNotFound(tab));
             }
 
-            var quoted = A1Notation.QuoteTab(tab);
             var letters = A1Notation.ColumnLetter(nameColumn);
-            var values = await api.BatchGetFormattedAsync(
-                spreadsheetId, [$"{quoted}!{settings.HeaderRow}:{settings.HeaderRow}", $"{quoted}!{letters}:{letters}"], ct);
+            var grid = await client.ReadTabAsync(spreadsheetId, tab, ct);
 
             var issues = new List<PrecheckIssue>();
-            var column = FindDateColumn(Row(values, 0, 0), dateText, tab, settings.HeaderRow, issues);
-            var row = FindNameRow(Column(values, 1), settings, letters, tab, issues);
+            var column = FindDateColumn(Row(grid, settings.HeaderRow), dateText, tab, settings.HeaderRow, issues);
+            var row = FindNameRow(Column(grid, nameColumn), settings, letters, tab, issues);
             if (issues.Count > 0)
             {
                 return Fail([.. issues]);
             }
 
             var target = new SheetTarget(spreadsheetId, tab, A1Notation.Cell(column, row));
-            if (!string.IsNullOrEmpty(await api.GetCellAsync(spreadsheetId, target.RangeA1, ct)))
+            if (!string.IsNullOrEmpty(await client.GetCellAsync(spreadsheetId, target.RangeA1, ct)))
             {
                 return Fail(SheetIssueMessages.CellNotEmpty(target.RangeA1));
             }
 
             return new SheetPrecheckResult(target, []);
         }
-        catch (SheetsApiException ex)
+        catch (SheetAccessException ex)
         {
-            LogApiError(logger, ex.Kind, ex);
-            return Fail(SheetIssueMessages.FromApiError(ex.Kind));
+            LogAccessError(logger, ex.Kind, ex);
+            return Fail(SheetIssueMessages.FromAccessError(ex.Kind));
         }
     }
 
@@ -66,19 +64,19 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
 
         try
         {
-            if (!string.IsNullOrEmpty(await api.GetCellAsync(target.SpreadsheetId, target.RangeA1, ct)))
+            if (!string.IsNullOrEmpty(await client.GetCellAsync(target.SpreadsheetId, target.RangeA1, ct)))
             {
                 return WriteFail(SheetIssueMessages.CellNotEmpty(target.RangeA1));
             }
 
-            await api.UpdateCellRawAsync(target.SpreadsheetId, target.RangeA1, text, ct);
+            await client.WriteEmptyCellAsync(target.SpreadsheetId, target.RangeA1, text, ct);
             LogWritten(logger, target.RangeA1);
             return new SheetWriteResult(true, []);
         }
-        catch (SheetsApiException ex)
+        catch (SheetAccessException ex)
         {
-            LogApiError(logger, ex.Kind, ex);
-            return WriteFail(SheetIssueMessages.FromApiError(ex.Kind));
+            LogAccessError(logger, ex.Kind, ex);
+            return WriteFail(SheetIssueMessages.FromAccessError(ex.Kind));
         }
     }
 
@@ -142,11 +140,12 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
         return matches.Count == 1 ? matches[0] + 1 : 0;
     }
 
-    private static IReadOnlyList<string> Row(IReadOnlyList<SheetValues> values, int range, int row) =>
-        values.Count > range && values[range].Rows.Count > row ? values[range].Rows[row] : [];
+    // 🟡 Intent: 1-based row / column of the CSV grid; rows beyond the grid are empty, short rows give "".
+    private static IReadOnlyList<string> Row(IReadOnlyList<IReadOnlyList<string>> grid, int row) =>
+        row <= grid.Count ? grid[row - 1] : [];
 
-    private static List<string> Column(IReadOnlyList<SheetValues> values, int range) =>
-        values.Count > range ? [.. values[range].Rows.Select(r => r.Count > 0 ? r[0] : "")] : [];
+    private static List<string> Column(IReadOnlyList<IReadOnlyList<string>> grid, int column) =>
+        [.. grid.Select(r => column <= r.Count ? r[column - 1] : "")];
 
     private SheetPrecheckResult Fail(params PrecheckIssue[] issues)
     {
@@ -168,7 +167,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
     private static partial void LogIssue(ILogger logger, PrecheckIssueCode code, string? cellAddress);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Google Sheet access error {Kind}")]
-    private static partial void LogApiError(ILogger logger, SheetsApiErrorKind kind, Exception exception);
+    private static partial void LogAccessError(ILogger logger, SheetErrorKind kind, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Google Sheet cell {CellAddress} written")]
     private static partial void LogWritten(ILogger logger, string cellAddress);

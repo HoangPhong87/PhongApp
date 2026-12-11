@@ -49,9 +49,9 @@ public sealed class PublicSheetReaderTests : IDisposable
     {
         _handler.Respond(HttpStatusCode.OK, "<html>nothing</html>");
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.GetTabsAsync(Id, Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.GetTabsAsync(Id, Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Unknown, ex.Kind);
+        Assert.Equal(SheetErrorKind.Unknown, ex.Kind);
     }
 
     [Fact]
@@ -59,23 +59,23 @@ public sealed class PublicSheetReaderTests : IDisposable
     {
         _handler.Respond(HttpStatusCode.OK, "<html>Sign in</html>", finalUri: new Uri("https://accounts.google.com/ServiceLogin?continue=x"));
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.GetTabsAsync(Id, Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.GetTabsAsync(Id, Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Forbidden, ex.Kind);
+        Assert.Equal(SheetErrorKind.Forbidden, ex.Kind);
     }
 
     [Theory]
-    [InlineData(HttpStatusCode.NotFound, SheetsApiErrorKind.NotFound)]
-    [InlineData(HttpStatusCode.Unauthorized, SheetsApiErrorKind.Forbidden)]
-    [InlineData(HttpStatusCode.Forbidden, SheetsApiErrorKind.Forbidden)]
-    [InlineData(HttpStatusCode.TooManyRequests, SheetsApiErrorKind.Network)]
-    [InlineData(HttpStatusCode.InternalServerError, SheetsApiErrorKind.Network)]
-    [InlineData(HttpStatusCode.BadRequest, SheetsApiErrorKind.Unknown)]
-    public async Task ReadTabAsync_HttpError_MapsKind(HttpStatusCode status, SheetsApiErrorKind expected)
+    [InlineData(HttpStatusCode.NotFound, SheetErrorKind.NotFound)]
+    [InlineData(HttpStatusCode.Unauthorized, SheetErrorKind.Forbidden)]
+    [InlineData(HttpStatusCode.Forbidden, SheetErrorKind.Forbidden)]
+    [InlineData(HttpStatusCode.TooManyRequests, SheetErrorKind.Network)]
+    [InlineData(HttpStatusCode.InternalServerError, SheetErrorKind.Network)]
+    [InlineData(HttpStatusCode.BadRequest, SheetErrorKind.Unknown)]
+    public async Task ReadTabAsync_HttpError_MapsKind(HttpStatusCode status, SheetErrorKind expected)
     {
         _handler.Respond(status, "error");
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.ReadTabAsync(Id, "0", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.ReadTabAsync(Id, "0", Ct));
 
         Assert.Equal(expected, ex.Kind);
     }
@@ -85,9 +85,9 @@ public sealed class PublicSheetReaderTests : IDisposable
     {
         _handler.Throw(new HttpRequestException("offline"));
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.ReadTabAsync(Id, "0", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.ReadTabAsync(Id, "0", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Network, ex.Kind);
+        Assert.Equal(SheetErrorKind.Network, ex.Kind);
     }
 
     [Fact]
@@ -95,9 +95,9 @@ public sealed class PublicSheetReaderTests : IDisposable
     {
         _handler.Throw(new TaskCanceledException("timeout"));
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.ReadTabAsync(Id, "0", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.ReadTabAsync(Id, "0", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Network, ex.Kind);
+        Assert.Equal(SheetErrorKind.Network, ex.Kind);
     }
 
     [Fact]
@@ -137,9 +137,9 @@ public sealed class PublicSheetReaderTests : IDisposable
     {
         _handler.Respond(HttpStatusCode.OK, "<html>", finalUri: new Uri("https://accounts.google.com/v3/signin"));
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _reader.ReadTabAsync(Id, "0", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _reader.ReadTabAsync(Id, "0", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Forbidden, ex.Kind);
+        Assert.Equal(SheetErrorKind.Forbidden, ex.Kind);
     }
 
     private sealed class FakeHandler : HttpMessageHandler

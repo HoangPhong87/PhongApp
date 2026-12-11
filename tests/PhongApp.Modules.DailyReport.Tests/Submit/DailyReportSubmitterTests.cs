@@ -316,7 +316,7 @@ public sealed class DailyReportSubmitterTests
     }
 
     [Fact]
-    public async Task SubmitAsync_InvalidTemplate_PrecheckFailedWithoutApiCalls()
+    public async Task SubmitAsync_InvalidTemplate_PrecheckFailedWithoutSheetAccess()
     {
         _accessor.Load().Returns(_settings with { Template = "no placeholder" });
 

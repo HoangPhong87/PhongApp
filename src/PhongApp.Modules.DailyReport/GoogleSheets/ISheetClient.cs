@@ -6,8 +6,8 @@ public interface ISheetClient
     /// <summary>Titles of all tabs, in sheet order.</summary>
     Task<IReadOnlyList<string>> GetTabTitlesAsync(string spreadsheetId, CancellationToken ct);
 
-    /// <summary>Displayed values of several A1 ranges (a whole row or a whole column), row by row.</summary>
-    Task<IReadOnlyList<SheetValues>> ReadRangesAsync(string spreadsheetId, IReadOnlyList<string> rangesA1, CancellationToken ct);
+    /// <summary>The whole tab as displayed, row by row; row 0 is sheet row 1, cell 0 is column A (rows may be short).</summary>
+    Task<IReadOnlyList<IReadOnlyList<string>>> ReadTabAsync(string spreadsheetId, string tab, CancellationToken ct);
 
     /// <summary>Formatted value of one cell; null or "" means empty.</summary>
     Task<string?> GetCellAsync(string spreadsheetId, string rangeA1, CancellationToken ct);

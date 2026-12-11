@@ -8,7 +8,7 @@ namespace PhongApp.Modules.DailyReport.GoogleSheets;
 /// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetClient"/>; access errors become Sheet issues.</summary>
 public sealed partial class GoogleSheetWriter(ISheetClient client, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
 {
-    // 🔵 Intent: PRD §5.3 call order — tab titles, then header row + name column in one read, then the
+    // 🔵 Intent: PRD §5.3 call order — tab titles, then the tab (header row + name column), then the
     //    target cell. Settings problems are caught before any Sheet access; date and name issues are reported together.
     public async Task<SheetPrecheckResult> PrecheckAsync(DateOnly day, SheetSettings settings, CancellationToken ct)
     {
@@ -29,14 +29,12 @@ public sealed partial class GoogleSheetWriter(ISheetClient client, ILogger<Googl
                 return Fail(SheetIssueMessages.TabNotFound(tab));
             }
 
-            var quoted = A1Notation.QuoteTab(tab);
             var letters = A1Notation.ColumnLetter(nameColumn);
-            var values = await client.ReadRangesAsync(
-                spreadsheetId, [$"{quoted}!{settings.HeaderRow}:{settings.HeaderRow}", $"{quoted}!{letters}:{letters}"], ct);
+            var grid = await client.ReadTabAsync(spreadsheetId, tab, ct);
 
             var issues = new List<PrecheckIssue>();
-            var column = FindDateColumn(Row(values, 0, 0), dateText, tab, settings.HeaderRow, issues);
-            var row = FindNameRow(Column(values, 1), settings, letters, tab, issues);
+            var column = FindDateColumn(Row(grid, settings.HeaderRow), dateText, tab, settings.HeaderRow, issues);
+            var row = FindNameRow(Column(grid, nameColumn), settings, letters, tab, issues);
             if (issues.Count > 0)
             {
                 return Fail([.. issues]);
@@ -142,11 +140,12 @@ public sealed partial class GoogleSheetWriter(ISheetClient client, ILogger<Googl
         return matches.Count == 1 ? matches[0] + 1 : 0;
     }
 
-    private static IReadOnlyList<string> Row(IReadOnlyList<SheetValues> values, int range, int row) =>
-        values.Count > range && values[range].Rows.Count > row ? values[range].Rows[row] : [];
+    // 🟡 Intent: 1-based row / column of the CSV grid; rows beyond the grid are empty, short rows give "".
+    private static IReadOnlyList<string> Row(IReadOnlyList<IReadOnlyList<string>> grid, int row) =>
+        row <= grid.Count ? grid[row - 1] : [];
 
-    private static List<string> Column(IReadOnlyList<SheetValues> values, int range) =>
-        values.Count > range ? [.. values[range].Rows.Select(r => r.Count > 0 ? r[0] : "")] : [];
+    private static List<string> Column(IReadOnlyList<IReadOnlyList<string>> grid, int column) =>
+        [.. grid.Select(r => column <= r.Count ? r[column - 1] : "")];
 
     private SheetPrecheckResult Fail(params PrecheckIssue[] issues)
     {

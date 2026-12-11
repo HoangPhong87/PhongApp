@@ -11,7 +11,6 @@ public sealed class GoogleSheetWriterTests
 {
     private const string Id = "FAKE-id_123";
     private static readonly DateOnly _dec03 = new(2026, 12, 3);
-    private static readonly string[] _expectedRanges = ["'2026-12'!1:1", "'2026-12'!B:B"];
 
     private static readonly SheetSettings _settings = new()
     {
@@ -43,8 +42,7 @@ public sealed class GoogleSheetWriterTests
         Assert.True(result.IsOk);
         Assert.Equal(new SheetTarget(Id, "2026-12", "E3"), result.Target);
         Assert.Equal("'2026-12'!E3", result.Target!.RangeA1);
-        await _client.Received(1).ReadRangesAsync(
-            Id, Arg.Is<IReadOnlyList<string>>(r => r.SequenceEqual(_expectedRanges)), Arg.Any<CancellationToken>());
+        await _client.Received(1).ReadTabAsync(Id, "2026-12", Arg.Any<CancellationToken>());
         await _client.Received(1).GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>());
         await _client.DidNotReceiveWithAnyArgs().WriteEmptyCellAsync(default!, default!, default!, Ct);
     }
@@ -77,7 +75,7 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task PrecheckAsync_TabMissing_TabNotFoundWithoutReadingRanges()
+    public async Task PrecheckAsync_TabMissing_TabNotFoundWithoutReadingTab()
     {
         Titles("Template", "2026-11");
 
@@ -85,7 +83,7 @@ public sealed class GoogleSheetWriterTests
 
         var issue = AssertSingleIssue(result, PrecheckIssueCode.TabNotFound);
         Assert.Equal("Không có tab '2026-12' trong Sheet.", issue.Message);
-        await _client.DidNotReceiveWithAnyArgs().ReadRangesAsync(default!, default!, Ct);
+        await _client.DidNotReceiveWithAnyArgs().ReadTabAsync(default!, default!, Ct);
     }
 
     [Fact]
@@ -154,10 +152,9 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task PrecheckAsync_EmptySheetValues_BothNotFound()
+    public async Task PrecheckAsync_EmptyTab_BothNotFound()
     {
-        _client.ReadRangesAsync(default!, default!, Ct).ReturnsForAnyArgs(
-            Task.FromResult<IReadOnlyList<SheetValues>>([new SheetValues("'2026-12'!A1:Z1", []), new SheetValues("'2026-12'!B1:B1000", [[]])]));
+        _client.ReadTabAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<IReadOnlyList<string>>>([]));
 
         var result = await _writer.PrecheckAsync(_dec03, _settings, Ct);
 
@@ -202,10 +199,10 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task PrecheckAsync_ErrorOnReadRanges_Mapped()
+    public async Task PrecheckAsync_ErrorOnReadTab_Mapped()
     {
-        _client.ReadRangesAsync(default!, default!, Ct)
-            .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<SheetValues>>(new SheetAccessException(SheetErrorKind.Network, "x")));
+        _client.ReadTabAsync(default!, default!, Ct)
+            .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<IReadOnlyList<string>>>(new SheetAccessException(SheetErrorKind.Network, "x")));
 
         AssertSingleIssue(await _writer.PrecheckAsync(_dec03, _settings, Ct), PrecheckIssueCode.GoogleNetworkError);
     }
@@ -317,10 +314,11 @@ public sealed class GoogleSheetWriterTests
     private void Titles(params string[] titles) =>
         _client.GetTabTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<string>>(titles));
 
+    // Row 1 is the header (its column B is the first name-column value); each later row has only column B.
     private void Sheet(string[] header, params string[] nameColumn) =>
-        _client.ReadRangesAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<SheetValues>>(
+        _client.ReadTabAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<IReadOnlyList<string>>>(
         [
-            new SheetValues("'2026-12'!A1:Z1", [header]),
-            new SheetValues("'2026-12'!B1:B1000", [.. nameColumn.Select(n => (IReadOnlyList<string>)[n])]),
+            header,
+            .. nameColumn.Skip(1).Select(n => (IReadOnlyList<string>)["", n]),
         ]));
 }

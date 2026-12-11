@@ -37,28 +37,18 @@ public sealed class PublicSheetClientTests
     }
 
     [Fact]
-    public async Task ReadRangesAsync_RowAndColumnRanges_SliceTheTabOnce()
+    public async Task ReadTabAsync_KnownTab_ReturnsTheWholeGrid()
     {
-        var values = await _client.ReadRangesAsync(Id, ["'2026-12'!1:1", "'2026-12'!B:B"], Ct);
+        var grid = await _client.ReadTabAsync(Id, "2026-12", Ct);
 
-        Assert.Equal([" ", "Name", "12/03", "12/04"], values[0].Rows[0]);
-        Assert.Equal(["Name", "Alice", "Bob", ""], values[1].Rows.Select(r => r[0]));
-        Assert.Equal("'2026-12'!1:1", values[0].Range);
+        Assert.Equal(Grid(), grid);
         await _reader.Received(1).ReadTabAsync(Id, Gid, Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task ReadRangesAsync_RowBeyondGrid_NoRows()
+    public async Task ReadTabAsync_UnknownTab_NotFound()
     {
-        var values = await _client.ReadRangesAsync(Id, ["'2026-12'!40:40"], Ct);
-
-        Assert.Empty(values[0].Rows);
-    }
-
-    [Fact]
-    public async Task ReadRangesAsync_UnknownTab_NotFound()
-    {
-        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.ReadRangesAsync(Id, ["'2027-01'!1:1"], Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.ReadTabAsync(Id, "2027-01", Ct));
 
         Assert.Equal(SheetErrorKind.NotFound, ex.Kind);
     }

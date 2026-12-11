@@ -37,6 +37,7 @@ public static class DailyReportServiceCollectionExtensions
         services.AddSingleton<ISheetClient, PublicSheetClient>();
         services.AddSingleton<IGoogleSheetWriter, GoogleSheetWriter>();
         services.AddSingleton<IDailyReportSubmitter, DailyReportSubmitter>();
+        services.AddSingleton<ILeftoverGoogleFiles, LeftoverGoogleFiles>();
         return services;
     }
 }

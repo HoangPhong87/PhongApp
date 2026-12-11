@@ -57,6 +57,7 @@ public sealed class DailyReportModuleTests
         Assert.IsType<PublicSheetClient>(provider.GetRequiredService<ISheetsApiClient>());
         Assert.IsType<GoogleSheetWriter>(provider.GetRequiredService<IGoogleSheetWriter>());
         Assert.IsType<DailyReportSubmitter>(provider.GetRequiredService<IDailyReportSubmitter>());
+        Assert.IsType<LeftoverGoogleFiles>(provider.GetRequiredService<ILeftoverGoogleFiles>());
         Assert.NotNull(provider.GetRequiredService<ReportPopupViewModel>());
     }
 
@@ -69,6 +70,7 @@ public sealed class DailyReportModuleTests
         await new DailyReportModule().OnStartedAsync(provider, TestContext.Current.CancellationToken);
 
         scheduler.Received(1).Start();
+        provider.GetRequiredService<ILeftoverGoogleFiles>().Received(1).Delete();
         launcher.DidNotReceive().ShowForToday();
         scheduler.ReminderDue += Raise.Event<EventHandler<DateOnly>>(scheduler, new DateOnly(2026, 12, 3));
         launcher.Received(1).ShowForToday();
@@ -137,6 +139,7 @@ public sealed class DailyReportModuleTests
         var provider = new ServiceCollection()
             .AddSingleton(scheduler)
             .AddSingleton(launcher)
+            .AddSingleton(Substitute.For<ILeftoverGoogleFiles>())
             .BuildServiceProvider();
         return (provider, scheduler, launcher);
     }

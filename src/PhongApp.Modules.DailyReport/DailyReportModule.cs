@@ -1,6 +1,7 @@
 using System.Windows;
 using Microsoft.Extensions.DependencyInjection;
 using PhongApp.Core.Modules;
+using PhongApp.Modules.DailyReport.GoogleSheets;
 using PhongApp.Modules.DailyReport.Scheduling;
 using PhongApp.Modules.DailyReport.ViewModels;
 using PhongApp.Modules.DailyReport.Views;
@@ -27,9 +28,10 @@ public sealed class DailyReportModule : IAppModule
     }
 
     // 🔵 Intent: Reminder → popup, then start the scheduler. 🟡 On host stop (ct) the handler is removed and the
-    //    scheduler shut down so no popup appears while the app exits.
+    //    scheduler shut down so no popup appears while the app exits. Google sign-in files from before 1.1.0 are deleted first.
     public Task OnStartedAsync(IServiceProvider services, CancellationToken ct)
     {
+        services.GetRequiredService<ILeftoverGoogleFiles>().Delete();
         var scheduler = services.GetRequiredService<IReportScheduler>();
         var launcher = services.GetRequiredService<IReportPopupLauncher>();
 

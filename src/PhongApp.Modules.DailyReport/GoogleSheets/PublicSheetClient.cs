@@ -34,7 +34,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
     public async Task<IReadOnlyList<string>> GetSheetTitlesAsync(string spreadsheetId, CancellationToken ct) =>
         [.. (await _reader.GetTabsAsync(spreadsheetId, ct)).Select(t => t.Title)];
 
-    // 🟡 Intent: Same answers as values.batchGet (ROWS): a row range is one row, a column range one cell per row.
+    // 🟡 Intent: A row range is one row, a column range one cell per row.
     //    Each tab is downloaded once per call.
     public async Task<IReadOnlyList<SheetValues>> BatchGetFormattedAsync(string spreadsheetId, IReadOnlyList<string> rangesA1, CancellationToken ct)
     {
@@ -58,7 +58,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
         return result;
     }
 
-    // 🔵 Intent: Null when the cell is outside the exported grid (as the API returns no values for it).
+    // 🔵 Intent: Null when the cell is outside the exported grid (it has no value).
     public async Task<string?> GetCellAsync(string spreadsheetId, string rangeA1, CancellationToken ct)
     {
         var range = ParseRange(rangeA1);

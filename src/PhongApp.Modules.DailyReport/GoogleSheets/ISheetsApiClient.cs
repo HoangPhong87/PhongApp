@@ -1,17 +1,17 @@
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
-/// <summary>Thin, mockable wrapper over the Google Sheets API. Every failure is a <see cref="SheetsApiException"/>.</summary>
+/// <summary>Mockable access to the company Google Sheet (implemented by <see cref="PublicSheetClient"/>: public CSV reads, browser typing). Every failure is a <see cref="SheetsApiException"/>.</summary>
 public interface ISheetsApiClient
 {
-    /// <summary>Titles of all tabs (spreadsheets.get, fields=sheets.properties.title).</summary>
+    /// <summary>Titles of all tabs, in sheet order.</summary>
     Task<IReadOnlyList<string>> GetSheetTitlesAsync(string spreadsheetId, CancellationToken ct);
 
-    /// <summary>Formatted values of several A1 ranges in one call (values.batchGet, FORMATTED_VALUE, ROWS).</summary>
+    /// <summary>Displayed values of several A1 ranges (a whole row or a whole column), row by row.</summary>
     Task<IReadOnlyList<SheetValues>> BatchGetFormattedAsync(string spreadsheetId, IReadOnlyList<string> rangesA1, CancellationToken ct);
 
     /// <summary>Formatted value of one cell; null or "" means empty.</summary>
     Task<string?> GetCellAsync(string spreadsheetId, string rangeA1, CancellationToken ct);
 
-    /// <summary>Writes text as-is (valueInputOption=RAW: no formula or number parsing).</summary>
+    /// <summary>Writes text verbatim into an empty cell (never parsed as a formula, number or date).</summary>
     Task UpdateCellRawAsync(string spreadsheetId, string rangeA1, string text, CancellationToken ct);
 }

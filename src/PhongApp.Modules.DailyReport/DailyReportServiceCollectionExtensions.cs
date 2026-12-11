@@ -15,8 +15,8 @@ namespace PhongApp.Modules.DailyReport;
 /// <summary>Service registrations of the daily report module.</summary>
 public static class DailyReportServiceCollectionExtensions
 {
-    // 🔵 Intent: Lifetimes from task 013: singletons for shared state (settings, scheduler, draft, launcher, Google
-    //    auth) and the stateless writers; a new popup ViewModel per show; the tab ViewModel is a singleton like its view.
+    // 🔵 Intent: Lifetimes from task 013: singletons for shared state (settings, scheduler, draft, launcher, recent
+    //    tickets) and the stateless writers; a new popup ViewModel per show; the tab ViewModel is a singleton like its view.
     public static IServiceCollection AddDailyReport(this IServiceCollection services)
     {
         ArgumentNullException.ThrowIfNull(services);

@@ -20,7 +20,6 @@ public static class ServiceRegistration
         services.AddSingleton<ISettingsStore, JsonSettingsStore>();
         services.AddSingleton<IStateStore, JsonStateStore>();
         services.AddSingleton<IWorkdayCalendar, WorkdayCalendar>();
-        services.AddSingleton<ISecretProtector, DpapiProtector>();
         services.AddSingleton<IAutoStartService>(
             _ => new RegistryAutoStartService(AutoStartValueName, Environment.ProcessPath ?? string.Empty));
         services.AddSingleton<IPowerEvents, SystemPowerEvents>();

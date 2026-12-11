@@ -9,6 +9,6 @@ public interface IGoogleSheetWriter
     /// <summary>Read-only: the cell at (person-name row × date column) of the month tab, or every issue that blocks writing.</summary>
     Task<SheetPrecheckResult> PrecheckAsync(DateOnly day, SheetSettings settings, CancellationToken ct);
 
-    /// <summary>Re-reads the target cell and writes the text as RAW only if it is still empty.</summary>
+    /// <summary>Re-reads the target cell and writes the text verbatim only if it is still empty.</summary>
     Task<SheetWriteResult> WriteAsync(SheetTarget target, string text, CancellationToken ct);
 }

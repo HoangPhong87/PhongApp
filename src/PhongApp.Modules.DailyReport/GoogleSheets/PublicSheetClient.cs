@@ -4,10 +4,10 @@ using System.Text.RegularExpressions;
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
 /// <summary>
-/// <see cref="ISheetsApiClient"/> for a Google Sheet that anyone with the link can edit: reads the public CSV export,
+/// <see cref="ISheetClient"/> for a Google Sheet that anyone with the link can edit: reads the public CSV export,
 /// writes by typing in a browser without signing in, then reads the CSV again to confirm the write.
 /// </summary>
-public sealed partial class PublicSheetClient : ISheetsApiClient
+public sealed partial class PublicSheetClient : ISheetClient
 {
     /// <summary>How many times the CSV is read after typing before the write counts as unconfirmed.</summary>
     internal const int ConfirmAttempts = 5;
@@ -31,12 +31,12 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
         _delay = delay;
     }
 
-    public async Task<IReadOnlyList<string>> GetSheetTitlesAsync(string spreadsheetId, CancellationToken ct) =>
+    public async Task<IReadOnlyList<string>> GetTabTitlesAsync(string spreadsheetId, CancellationToken ct) =>
         [.. (await _reader.GetTabsAsync(spreadsheetId, ct)).Select(t => t.Title)];
 
     // 🟡 Intent: A row range is one row, a column range one cell per row.
     //    Each tab is downloaded once per call.
-    public async Task<IReadOnlyList<SheetValues>> BatchGetFormattedAsync(string spreadsheetId, IReadOnlyList<string> rangesA1, CancellationToken ct)
+    public async Task<IReadOnlyList<SheetValues>> ReadRangesAsync(string spreadsheetId, IReadOnlyList<string> rangesA1, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(rangesA1);
         var tabs = await _reader.GetTabsAsync(spreadsheetId, ct);
@@ -73,7 +73,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
 
     // 🔵 Intent: PRD F7 "never overwrite" + "verbatim text": the typer refuses a filled cell, text that Sheets would
     //    parse (formula, number, date) gets a leading apostrophe, and the write only counts once the CSV shows it.
-    public async Task UpdateCellRawAsync(string spreadsheetId, string rangeA1, string text, CancellationToken ct)
+    public async Task WriteEmptyCellAsync(string spreadsheetId, string rangeA1, string text, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(text);
         var range = ParseRange(rangeA1);

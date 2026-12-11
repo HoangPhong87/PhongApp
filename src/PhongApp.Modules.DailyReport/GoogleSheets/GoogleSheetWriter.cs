@@ -5,8 +5,8 @@ using PhongApp.Modules.DailyReport.Settings;
 
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
-/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetsApiClient"/>; access errors become Sheet issues.</summary>
-public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
+/// <summary><see cref="IGoogleSheetWriter"/> over <see cref="ISheetClient"/>; access errors become Sheet issues.</summary>
+public sealed partial class GoogleSheetWriter(ISheetClient client, ILogger<GoogleSheetWriter> logger) : IGoogleSheetWriter
 {
     // 🔵 Intent: PRD §5.3 call order — tab titles, then header row + name column in one read, then the
     //    target cell. Settings problems are caught before any Sheet access; date and name issues are reported together.
@@ -23,7 +23,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
         var dateText = day.ToString(settings.DateHeaderFormat, CultureInfo.InvariantCulture);
         try
         {
-            var titles = await api.GetSheetTitlesAsync(spreadsheetId, ct);
+            var titles = await client.GetTabTitlesAsync(spreadsheetId, ct);
             if (!titles.Contains(tab, StringComparer.Ordinal))
             {
                 return Fail(SheetIssueMessages.TabNotFound(tab));
@@ -31,7 +31,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
 
             var quoted = A1Notation.QuoteTab(tab);
             var letters = A1Notation.ColumnLetter(nameColumn);
-            var values = await api.BatchGetFormattedAsync(
+            var values = await client.ReadRangesAsync(
                 spreadsheetId, [$"{quoted}!{settings.HeaderRow}:{settings.HeaderRow}", $"{quoted}!{letters}:{letters}"], ct);
 
             var issues = new List<PrecheckIssue>();
@@ -43,7 +43,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
             }
 
             var target = new SheetTarget(spreadsheetId, tab, A1Notation.Cell(column, row));
-            if (!string.IsNullOrEmpty(await api.GetCellAsync(spreadsheetId, target.RangeA1, ct)))
+            if (!string.IsNullOrEmpty(await client.GetCellAsync(spreadsheetId, target.RangeA1, ct)))
             {
                 return Fail(SheetIssueMessages.CellNotEmpty(target.RangeA1));
             }
@@ -66,12 +66,12 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
 
         try
         {
-            if (!string.IsNullOrEmpty(await api.GetCellAsync(target.SpreadsheetId, target.RangeA1, ct)))
+            if (!string.IsNullOrEmpty(await client.GetCellAsync(target.SpreadsheetId, target.RangeA1, ct)))
             {
                 return WriteFail(SheetIssueMessages.CellNotEmpty(target.RangeA1));
             }
 
-            await api.UpdateCellRawAsync(target.SpreadsheetId, target.RangeA1, text, ct);
+            await client.WriteEmptyCellAsync(target.SpreadsheetId, target.RangeA1, text, ct);
             LogWritten(logger, target.RangeA1);
             return new SheetWriteResult(true, []);
         }

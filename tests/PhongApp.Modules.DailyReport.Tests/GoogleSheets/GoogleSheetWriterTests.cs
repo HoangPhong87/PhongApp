@@ -23,12 +23,12 @@ public sealed class GoogleSheetWriterTests
         DateHeaderFormat = "MM/dd",
     };
 
-    private readonly ISheetsApiClient _api = Substitute.For<ISheetsApiClient>();
+    private readonly ISheetClient _client = Substitute.For<ISheetClient>();
     private readonly GoogleSheetWriter _writer;
 
     public GoogleSheetWriterTests()
     {
-        _writer = new GoogleSheetWriter(_api, NullLogger<GoogleSheetWriter>.Instance);
+        _writer = new GoogleSheetWriter(_client, NullLogger<GoogleSheetWriter>.Instance);
         Titles("Template", "2026-11", "2026-12");
         Sheet(["", "Name", "12/01", "12/02", "12/03"], "Name", "Test User B", "Test User A");
     }
@@ -43,10 +43,10 @@ public sealed class GoogleSheetWriterTests
         Assert.True(result.IsOk);
         Assert.Equal(new SheetTarget(Id, "2026-12", "E3"), result.Target);
         Assert.Equal("'2026-12'!E3", result.Target!.RangeA1);
-        await _api.Received(1).BatchGetFormattedAsync(
+        await _client.Received(1).ReadRangesAsync(
             Id, Arg.Is<IReadOnlyList<string>>(r => r.SequenceEqual(_expectedRanges)), Arg.Any<CancellationToken>());
-        await _api.Received(1).GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>());
-        await _api.DidNotReceiveWithAnyArgs().UpdateCellRawAsync(default!, default!, default!, Ct);
+        await _client.Received(1).GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>());
+        await _client.DidNotReceiveWithAnyArgs().WriteEmptyCellAsync(default!, default!, default!, Ct);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task PrecheckAsync_TabMissing_TabNotFoundWithoutBatchGet()
+    public async Task PrecheckAsync_TabMissing_TabNotFoundWithoutReadingRanges()
     {
         Titles("Template", "2026-11");
 
@@ -85,7 +85,7 @@ public sealed class GoogleSheetWriterTests
 
         var issue = AssertSingleIssue(result, PrecheckIssueCode.TabNotFound);
         Assert.Equal("Không có tab '2026-12' trong Sheet.", issue.Message);
-        await _api.DidNotReceiveWithAnyArgs().BatchGetFormattedAsync(default!, default!, Ct);
+        await _client.DidNotReceiveWithAnyArgs().ReadRangesAsync(default!, default!, Ct);
     }
 
     [Fact]
@@ -134,7 +134,7 @@ public sealed class GoogleSheetWriterTests
         Assert.Equal(
             [PrecheckIssueCode.DateColumnNotFound, PrecheckIssueCode.NameRowNotFound],
             result.Issues.Select(i => i.Code));
-        await _api.DidNotReceiveWithAnyArgs().GetCellAsync(default!, default!, Ct);
+        await _client.DidNotReceiveWithAnyArgs().GetCellAsync(default!, default!, Ct);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public sealed class GoogleSheetWriterTests
     [Fact]
     public async Task PrecheckAsync_EmptySheetValues_BothNotFound()
     {
-        _api.BatchGetFormattedAsync(default!, default!, Ct).ReturnsForAnyArgs(
+        _client.ReadRangesAsync(default!, default!, Ct).ReturnsForAnyArgs(
             Task.FromResult<IReadOnlyList<SheetValues>>([new SheetValues("'2026-12'!A1:Z1", []), new SheetValues("'2026-12'!B1:B1000", [[]])]));
 
         var result = await _writer.PrecheckAsync(_dec03, _settings, Ct);
@@ -169,7 +169,7 @@ public sealed class GoogleSheetWriterTests
     [InlineData(" ")]
     public async Task PrecheckAsync_CellNotEmpty_SheetCellNotEmpty(string existing)
     {
-        _api.GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>()).Returns(existing);
+        _client.GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>()).Returns(existing);
 
         var result = await _writer.PrecheckAsync(_dec03, _settings, Ct);
 
@@ -189,7 +189,7 @@ public sealed class GoogleSheetWriterTests
     [InlineData(SheetErrorKind.Unknown, PrecheckIssueCode.SheetUnexpectedError, null)]
     public async Task PrecheckAsync_AccessError_MappedIssue(SheetErrorKind kind, PrecheckIssueCode code, string? message)
     {
-        _api.GetSheetTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new SheetAccessException(kind, "x")));
+        _client.GetTabTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new SheetAccessException(kind, "x")));
 
         var issue = AssertSingleIssue(await _writer.PrecheckAsync(_dec03, _settings, Ct), code);
 
@@ -202,32 +202,32 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task PrecheckAsync_ErrorOnBatchGet_Mapped()
+    public async Task PrecheckAsync_ErrorOnReadRanges_Mapped()
     {
-        _api.BatchGetFormattedAsync(default!, default!, Ct)
+        _client.ReadRangesAsync(default!, default!, Ct)
             .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<SheetValues>>(new SheetAccessException(SheetErrorKind.Network, "x")));
 
         AssertSingleIssue(await _writer.PrecheckAsync(_dec03, _settings, Ct), PrecheckIssueCode.GoogleNetworkError);
     }
 
     [Fact]
-    public async Task PrecheckAsync_InvalidUrl_NoApiCalls()
+    public async Task PrecheckAsync_InvalidUrl_NoSheetAccess()
     {
         var result = await _writer.PrecheckAsync(_dec03, _settings with { SpreadsheetUrl = "https://example.com/not-a-sheet" }, Ct);
 
         AssertSingleIssue(result, PrecheckIssueCode.InvalidSpreadsheetUrl);
-        Assert.Empty(_api.ReceivedCalls());
+        Assert.Empty(_client.ReceivedCalls());
     }
 
     [Theory]
     [InlineData("", "Test User A")]
     [InlineData("https://docs.google.com/spreadsheets/d/FAKE-id_123/edit", " ")]
-    public async Task PrecheckAsync_NotConfigured_NoApiCalls(string url, string person)
+    public async Task PrecheckAsync_NotConfigured_NoSheetAccess(string url, string person)
     {
         var result = await _writer.PrecheckAsync(_dec03, _settings with { SpreadsheetUrl = url, PersonName = person }, Ct);
 
         AssertSingleIssue(result, PrecheckIssueCode.SheetNotConfigured);
-        Assert.Empty(_api.ReceivedCalls());
+        Assert.Empty(_client.ReceivedCalls());
     }
 
     [Theory]
@@ -240,7 +240,7 @@ public sealed class GoogleSheetWriterTests
             _dec03, _settings with { NameColumn = nameColumn, HeaderRow = headerRow, TabNameFormat = tabFormat }, Ct);
 
         AssertSingleIssue(result, PrecheckIssueCode.SheetNotConfigured);
-        Assert.Empty(_api.ReceivedCalls());
+        Assert.Empty(_client.ReceivedCalls());
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class GoogleSheetWriterTests
     {
         using var cts = new CancellationTokenSource();
         await cts.CancelAsync();
-        _api.GetSheetTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new OperationCanceledException(cts.Token)));
+        _client.GetTabTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new OperationCanceledException(cts.Token)));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _writer.PrecheckAsync(_dec03, _settings, cts.Token));
     }
@@ -257,18 +257,18 @@ public sealed class GoogleSheetWriterTests
     public async Task WriteAsync_CellFilledSinceCheck_DoesNotWrite()
     {
         var target = new SheetTarget(Id, "2026-12", "E3");
-        _api.GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>()).Returns("someone else");
+        _client.GetCellAsync(Id, "'2026-12'!E3", Arg.Any<CancellationToken>()).Returns("someone else");
 
         var result = await _writer.WriteAsync(target, "本日は\n#1", Ct);
 
         Assert.False(result.Success);
         var issue = Assert.Single(result.Issues);
         Assert.Equal((PrecheckIssueCode.SheetCellNotEmpty, "'2026-12'!E3"), (issue.Code, issue.CellAddress));
-        await _api.DidNotReceiveWithAnyArgs().UpdateCellRawAsync(default!, default!, default!, Ct);
+        await _client.DidNotReceiveWithAnyArgs().WriteEmptyCellAsync(default!, default!, default!, Ct);
     }
 
     [Fact]
-    public async Task WriteAsync_EmptyCell_WritesExactTextRaw()
+    public async Task WriteAsync_EmptyCell_WritesExactText()
     {
         var target = new SheetTarget(Id, "2026-12", "E3");
         const string text = "本日の作業\n・#282511 対応\n・#300001 調査";
@@ -277,7 +277,7 @@ public sealed class GoogleSheetWriterTests
 
         Assert.True(result.Success);
         Assert.Empty(result.Issues);
-        await _api.Received(1).UpdateCellRawAsync(Id, "'2026-12'!E3", text, Arg.Any<CancellationToken>());
+        await _client.Received(1).WriteEmptyCellAsync(Id, "'2026-12'!E3", text, Arg.Any<CancellationToken>());
     }
 
     [Theory]
@@ -285,7 +285,7 @@ public sealed class GoogleSheetWriterTests
     [InlineData(SheetErrorKind.Network, PrecheckIssueCode.GoogleNetworkError)]
     public async Task WriteAsync_AccessErrorOnWrite_Mapped(SheetErrorKind kind, PrecheckIssueCode code)
     {
-        _api.UpdateCellRawAsync(default!, default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new SheetAccessException(kind, "x")));
+        _client.WriteEmptyCellAsync(default!, default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new SheetAccessException(kind, "x")));
 
         var result = await _writer.WriteAsync(new SheetTarget(Id, "2026-12", "E3"), "t", Ct);
 
@@ -296,12 +296,12 @@ public sealed class GoogleSheetWriterTests
     [Fact]
     public async Task WriteAsync_AccessErrorOnReRead_MappedAndNoWrite()
     {
-        _api.GetCellAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException<string?>(new SheetAccessException(SheetErrorKind.Forbidden, "x")));
+        _client.GetCellAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException<string?>(new SheetAccessException(SheetErrorKind.Forbidden, "x")));
 
         var result = await _writer.WriteAsync(new SheetTarget(Id, "2026-12", "E3"), "t", Ct);
 
         Assert.Equal(PrecheckIssueCode.GoogleForbidden, Assert.Single(result.Issues).Code);
-        await _api.DidNotReceiveWithAnyArgs().UpdateCellRawAsync(default!, default!, default!, Ct);
+        await _client.DidNotReceiveWithAnyArgs().WriteEmptyCellAsync(default!, default!, default!, Ct);
     }
 
     private static PrecheckIssue AssertSingleIssue(SheetPrecheckResult result, PrecheckIssueCode code)
@@ -315,10 +315,10 @@ public sealed class GoogleSheetWriterTests
     }
 
     private void Titles(params string[] titles) =>
-        _api.GetSheetTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<string>>(titles));
+        _client.GetTabTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<string>>(titles));
 
     private void Sheet(string[] header, params string[] nameColumn) =>
-        _api.BatchGetFormattedAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<SheetValues>>(
+        _client.ReadRangesAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromResult<IReadOnlyList<SheetValues>>(
         [
             new SheetValues("'2026-12'!A1:Z1", [header]),
             new SheetValues("'2026-12'!B1:B1000", [.. nameColumn.Select(n => (IReadOnlyList<string>)[n])]),

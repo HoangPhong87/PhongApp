@@ -1,6 +1,6 @@
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
-/// <summary>Mockable access to the company Google Sheet (implemented by <see cref="PublicSheetClient"/>: public CSV reads, browser typing). Every failure is a <see cref="SheetsApiException"/>.</summary>
+/// <summary>Mockable access to the company Google Sheet (implemented by <see cref="PublicSheetClient"/>: public CSV reads, browser typing). Every failure is a <see cref="SheetAccessException"/>.</summary>
 public interface ISheetsApiClient
 {
     /// <summary>Titles of all tabs, in sheet order.</summary>

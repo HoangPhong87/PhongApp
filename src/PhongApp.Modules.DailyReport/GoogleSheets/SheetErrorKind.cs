@@ -1,7 +1,7 @@
 namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
 /// <summary>Google Sheets failure categories (PRD error table §5.3, public-sheet access without sign-in).</summary>
-public enum SheetsApiErrorKind
+public enum SheetErrorKind
 {
     /// <summary>The sheet is not shared publicly, or anonymous users may only view it.</summary>
     Forbidden,

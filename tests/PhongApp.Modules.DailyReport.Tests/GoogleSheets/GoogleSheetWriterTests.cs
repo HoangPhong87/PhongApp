@@ -180,16 +180,16 @@ public sealed class GoogleSheetWriterTests
 
     [Theory]
     [InlineData(
-        SheetsApiErrorKind.Forbidden,
+        SheetErrorKind.Forbidden,
         PrecheckIssueCode.GoogleForbidden,
         "Sheet chưa cho phép chỉnh sửa công khai. Chủ Sheet cần đặt chia sẻ \"Bất kỳ ai có đường liên kết\" với quyền Người chỉnh sửa.")]
-    [InlineData(SheetsApiErrorKind.BrowserUnavailable, PrecheckIssueCode.BrowserUnavailable, null)]
-    [InlineData(SheetsApiErrorKind.Network, PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại.")]
-    [InlineData(SheetsApiErrorKind.NotFound, PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link.")]
-    [InlineData(SheetsApiErrorKind.Unknown, PrecheckIssueCode.SheetUnexpectedError, null)]
-    public async Task PrecheckAsync_ApiError_MappedIssue(SheetsApiErrorKind kind, PrecheckIssueCode code, string? message)
+    [InlineData(SheetErrorKind.BrowserUnavailable, PrecheckIssueCode.BrowserUnavailable, null)]
+    [InlineData(SheetErrorKind.Network, PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại.")]
+    [InlineData(SheetErrorKind.NotFound, PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link.")]
+    [InlineData(SheetErrorKind.Unknown, PrecheckIssueCode.SheetUnexpectedError, null)]
+    public async Task PrecheckAsync_AccessError_MappedIssue(SheetErrorKind kind, PrecheckIssueCode code, string? message)
     {
-        _api.GetSheetTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new SheetsApiException(kind, "x")));
+        _api.GetSheetTitlesAsync(default!, Ct).ReturnsForAnyArgs(Task.FromException<IReadOnlyList<string>>(new SheetAccessException(kind, "x")));
 
         var issue = AssertSingleIssue(await _writer.PrecheckAsync(_dec03, _settings, Ct), code);
 
@@ -205,7 +205,7 @@ public sealed class GoogleSheetWriterTests
     public async Task PrecheckAsync_ErrorOnBatchGet_Mapped()
     {
         _api.BatchGetFormattedAsync(default!, default!, Ct)
-            .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<SheetValues>>(new SheetsApiException(SheetsApiErrorKind.Network, "x")));
+            .ReturnsForAnyArgs(Task.FromException<IReadOnlyList<SheetValues>>(new SheetAccessException(SheetErrorKind.Network, "x")));
 
         AssertSingleIssue(await _writer.PrecheckAsync(_dec03, _settings, Ct), PrecheckIssueCode.GoogleNetworkError);
     }
@@ -281,11 +281,11 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Theory]
-    [InlineData(SheetsApiErrorKind.Forbidden, PrecheckIssueCode.GoogleForbidden)]
-    [InlineData(SheetsApiErrorKind.Network, PrecheckIssueCode.GoogleNetworkError)]
-    public async Task WriteAsync_ApiErrorOnUpdate_Mapped(SheetsApiErrorKind kind, PrecheckIssueCode code)
+    [InlineData(SheetErrorKind.Forbidden, PrecheckIssueCode.GoogleForbidden)]
+    [InlineData(SheetErrorKind.Network, PrecheckIssueCode.GoogleNetworkError)]
+    public async Task WriteAsync_AccessErrorOnWrite_Mapped(SheetErrorKind kind, PrecheckIssueCode code)
     {
-        _api.UpdateCellRawAsync(default!, default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new SheetsApiException(kind, "x")));
+        _api.UpdateCellRawAsync(default!, default!, default!, Ct).ReturnsForAnyArgs(Task.FromException(new SheetAccessException(kind, "x")));
 
         var result = await _writer.WriteAsync(new SheetTarget(Id, "2026-12", "E3"), "t", Ct);
 
@@ -294,9 +294,9 @@ public sealed class GoogleSheetWriterTests
     }
 
     [Fact]
-    public async Task WriteAsync_ApiErrorOnReRead_MappedAndNoWrite()
+    public async Task WriteAsync_AccessErrorOnReRead_MappedAndNoWrite()
     {
-        _api.GetCellAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException<string?>(new SheetsApiException(SheetsApiErrorKind.Forbidden, "x")));
+        _api.GetCellAsync(default!, default!, Ct).ReturnsForAnyArgs(Task.FromException<string?>(new SheetAccessException(SheetErrorKind.Forbidden, "x")));
 
         var result = await _writer.WriteAsync(new SheetTarget(Id, "2026-12", "E3"), "t", Ct);
 

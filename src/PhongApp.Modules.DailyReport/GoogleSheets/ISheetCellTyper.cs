@@ -2,7 +2,7 @@ namespace PhongApp.Modules.DailyReport.GoogleSheets;
 
 /// <summary>
 /// Types text into one cell of a Google Sheet that anyone with the link can edit, through a browser without
-/// signing in. Failures are <see cref="SheetsApiException"/>s.
+/// signing in. Failures are <see cref="SheetAccessException"/>s.
 /// </summary>
 public interface ISheetCellTyper
 {

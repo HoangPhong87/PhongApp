@@ -7,16 +7,16 @@ internal static class SheetIssueMessages
 {
     // 🔵 Intent: §5.3 — the "Google unavailable" codes drive the "Chỉ ghi Excel" button, so each error kind maps to
     //    exactly one code. 🟡 The Sheet is used without sign-in, so "no access" means its link sharing is wrong.
-    public static PrecheckIssue FromApiError(SheetsApiErrorKind kind) => kind switch
+    public static PrecheckIssue FromAccessError(SheetErrorKind kind) => kind switch
     {
-        SheetsApiErrorKind.Forbidden => Issue(
+        SheetErrorKind.Forbidden => Issue(
             PrecheckIssueCode.GoogleForbidden,
             "Sheet chưa cho phép chỉnh sửa công khai. Chủ Sheet cần đặt chia sẻ \"Bất kỳ ai có đường liên kết\" với quyền Người chỉnh sửa."),
-        SheetsApiErrorKind.BrowserUnavailable => Issue(
+        SheetErrorKind.BrowserUnavailable => Issue(
             PrecheckIssueCode.BrowserUnavailable,
             "Không mở được Google Chrome hoặc Microsoft Edge để ghi vào Google Sheet. Hãy cài Chrome hoặc Edge rồi Thử lại."),
-        SheetsApiErrorKind.NotFound => Issue(PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link."),
-        SheetsApiErrorKind.Network => Issue(PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại."),
+        SheetErrorKind.NotFound => Issue(PrecheckIssueCode.SpreadsheetNotFound, "Không tìm thấy spreadsheet. Kiểm tra lại link."),
+        SheetErrorKind.Network => Issue(PrecheckIssueCode.GoogleNetworkError, "Không kết nối được Google. Kiểm tra mạng rồi Thử lại."),
         _ => Issue(PrecheckIssueCode.SheetUnexpectedError, "Lỗi không mong đợi khi làm việc với Google Sheet. Xem log để biết chi tiết."),
     };
 

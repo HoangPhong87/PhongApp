@@ -50,10 +50,10 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
 
             return new SheetPrecheckResult(target, []);
         }
-        catch (SheetsApiException ex)
+        catch (SheetAccessException ex)
         {
-            LogApiError(logger, ex.Kind, ex);
-            return Fail(SheetIssueMessages.FromApiError(ex.Kind));
+            LogAccessError(logger, ex.Kind, ex);
+            return Fail(SheetIssueMessages.FromAccessError(ex.Kind));
         }
     }
 
@@ -75,10 +75,10 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
             LogWritten(logger, target.RangeA1);
             return new SheetWriteResult(true, []);
         }
-        catch (SheetsApiException ex)
+        catch (SheetAccessException ex)
         {
-            LogApiError(logger, ex.Kind, ex);
-            return WriteFail(SheetIssueMessages.FromApiError(ex.Kind));
+            LogAccessError(logger, ex.Kind, ex);
+            return WriteFail(SheetIssueMessages.FromAccessError(ex.Kind));
         }
     }
 
@@ -168,7 +168,7 @@ public sealed partial class GoogleSheetWriter(ISheetsApiClient api, ILogger<Goog
     private static partial void LogIssue(ILogger logger, PrecheckIssueCode code, string? cellAddress);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Google Sheet access error {Kind}")]
-    private static partial void LogApiError(ILogger logger, SheetsApiErrorKind kind, Exception exception);
+    private static partial void LogAccessError(ILogger logger, SheetErrorKind kind, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Google Sheet cell {CellAddress} written")]
     private static partial void LogWritten(ILogger logger, string cellAddress);

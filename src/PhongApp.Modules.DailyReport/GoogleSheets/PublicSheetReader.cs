@@ -24,7 +24,7 @@ public sealed partial class PublicSheetReader(HttpClient http) : IPublicSheetRea
             .ToList();
         return tabs.Count > 0
             ? tabs
-            : throw new SheetsApiException(SheetsApiErrorKind.Unknown, "No tabs found in the spreadsheet's HTML view.");
+            : throw new SheetAccessException(SheetErrorKind.Unknown, "No tabs found in the spreadsheet's HTML view.");
     }
 
     // 🔵 Intent: The CSV export is what the user sees (formatted values) and works without signing in.
@@ -47,12 +47,12 @@ public sealed partial class PublicSheetReader(HttpClient http) : IPublicSheetRea
             // The CSV export legitimately redirects to *.googleusercontent.com; only the sign-in page means "not public".
             if (response.RequestMessage?.RequestUri is { } final && string.Equals(final.Host, "accounts.google.com", StringComparison.OrdinalIgnoreCase))
             {
-                throw new SheetsApiException(SheetsApiErrorKind.Forbidden, $"Redirected to {final.Host}: the sheet is not shared publicly.");
+                throw new SheetAccessException(SheetErrorKind.Forbidden, $"Redirected to {final.Host}: the sheet is not shared publicly.");
             }
 
             if (!response.IsSuccessStatusCode)
             {
-                throw new SheetsApiException(FromStatus(response.StatusCode), $"HTTP {(int)response.StatusCode}");
+                throw new SheetAccessException(FromStatus(response.StatusCode), $"HTTP {(int)response.StatusCode}");
             }
 
             var bytes = await response.Content.ReadAsByteArrayAsync(ct);
@@ -64,17 +64,17 @@ public sealed partial class PublicSheetReader(HttpClient http) : IPublicSheetRea
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException)
         {
-            throw new SheetsApiException(SheetsApiErrorKind.Network, ex.Message, ex);
+            throw new SheetAccessException(SheetErrorKind.Network, ex.Message, ex);
         }
     }
 
-    private static SheetsApiErrorKind FromStatus(HttpStatusCode status) => status switch
+    private static SheetErrorKind FromStatus(HttpStatusCode status) => status switch
     {
-        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => SheetsApiErrorKind.Forbidden,
-        HttpStatusCode.NotFound => SheetsApiErrorKind.NotFound,
-        HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => SheetsApiErrorKind.Network,
-        >= HttpStatusCode.InternalServerError => SheetsApiErrorKind.Network,
-        _ => SheetsApiErrorKind.Unknown,
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => SheetErrorKind.Forbidden,
+        HttpStatusCode.NotFound => SheetErrorKind.NotFound,
+        HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests => SheetErrorKind.Network,
+        >= HttpStatusCode.InternalServerError => SheetErrorKind.Network,
+        _ => SheetErrorKind.Unknown,
     };
 
     // 🟡 Intent: Tab names are JavaScript string literals (\xHH, \uHHHH, \', \", \\, \/).

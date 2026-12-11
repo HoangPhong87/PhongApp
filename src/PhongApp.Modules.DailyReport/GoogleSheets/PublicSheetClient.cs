@@ -87,7 +87,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
         var cell = A1Notation.Cell(range.Column, range.Row);
         if (!await _typer.TypeIntoEmptyCellAsync(spreadsheetId, gid, cell, AsLiteral(normalized), ct))
         {
-            throw new SheetsApiException(SheetsApiErrorKind.Unknown, $"Cell {cell} was not empty in the browser; nothing was typed.");
+            throw new SheetAccessException(SheetErrorKind.Unknown, $"Cell {cell} was not empty in the browser; nothing was typed.");
         }
 
         for (var attempt = 1; attempt <= ConfirmAttempts; attempt++)
@@ -104,7 +104,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
             }
         }
 
-        throw new SheetsApiException(SheetsApiErrorKind.Unknown, $"Typed into {cell} but the public CSV does not show the text.");
+        throw new SheetAccessException(SheetErrorKind.Unknown, $"Typed into {cell} but the public CSV does not show the text.");
     }
 
     private static bool Same(string? actual, string expected) =>
@@ -122,7 +122,7 @@ public sealed partial class PublicSheetClient : ISheetsApiClient
 
     private static string GidOf(IReadOnlyList<PublicSheetTab> tabs, string title) =>
         tabs.FirstOrDefault(t => string.Equals(t.Title, title, StringComparison.Ordinal))?.Gid
-        ?? throw new SheetsApiException(SheetsApiErrorKind.NotFound, "Tab not found in the spreadsheet.");
+        ?? throw new SheetAccessException(SheetErrorKind.NotFound, "Tab not found in the spreadsheet.");
 
     private static string? CellOf(IReadOnlyList<IReadOnlyList<string>> grid, int column, int row) =>
         row <= grid.Count && column <= grid[row - 1].Count ? grid[row - 1][column - 1] : null;

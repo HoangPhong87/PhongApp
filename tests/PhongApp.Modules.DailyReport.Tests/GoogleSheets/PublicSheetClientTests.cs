@@ -58,9 +58,9 @@ public sealed class PublicSheetClientTests
     [Fact]
     public async Task BatchGetFormattedAsync_UnknownTab_NotFound()
     {
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.BatchGetFormattedAsync(Id, ["'2027-01'!1:1"], Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.BatchGetFormattedAsync(Id, ["'2027-01'!1:1"], Ct));
 
-        Assert.Equal(SheetsApiErrorKind.NotFound, ex.Kind);
+        Assert.Equal(SheetErrorKind.NotFound, ex.Kind);
     }
 
     [Theory]
@@ -134,9 +134,9 @@ public sealed class PublicSheetClientTests
     {
         TabReturns(Grid());
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Unknown, ex.Kind);
+        Assert.Equal(SheetErrorKind.Unknown, ex.Kind);
         Assert.Equal(PublicSheetClient.ConfirmAttempts - 1, _delays.Count);
     }
 
@@ -145,9 +145,9 @@ public sealed class PublicSheetClientTests
     {
         _typer.TypeIntoEmptyCellAsync(default!, default!, default!, default!, Ct).ReturnsForAnyArgs(false);
 
-        var ex = await Assert.ThrowsAsync<SheetsApiException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
+        var ex = await Assert.ThrowsAsync<SheetAccessException>(() => _client.UpdateCellRawAsync(Id, "'2026-12'!D2", "ok", Ct));
 
-        Assert.Equal(SheetsApiErrorKind.Unknown, ex.Kind);
+        Assert.Equal(SheetErrorKind.Unknown, ex.Kind);
         await _reader.DidNotReceive().ReadTabAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
